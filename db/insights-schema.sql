@@ -148,3 +148,10 @@ CREATE TABLE IF NOT EXISTS insights_page_health (
   issues jsonb NOT NULL DEFAULT '[]',
   PRIMARY KEY (account_id, url)
 );
+
+CREATE TABLE IF NOT EXISTS insights_mcp_keys (
+  account_id bigint PRIMARY KEY REFERENCES insights_accounts (id) ON DELETE CASCADE,
+  key_hash text NOT NULL UNIQUE,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  last_used_at timestamptz
+);

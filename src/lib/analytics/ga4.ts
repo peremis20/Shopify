@@ -46,7 +46,7 @@ type Filter = Record<string, unknown>;
  * them in its profile, e.g. "sakshijewelers.com"). A hostname matches itself
  * and its subdomains.
  */
-function excludedHostsFilter(hosts: string[]): Filter | undefined {
+export function excludedHostsFilter(hosts: string[]): Filter | undefined {
   if (!hosts.length) return undefined;
   return {
     notExpression: {

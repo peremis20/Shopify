@@ -210,6 +210,13 @@ export function ensureSchema(): Promise<void> {
       connected_at timestamptz NOT NULL DEFAULT now(),
       updated_at timestamptz NOT NULL DEFAULT now()
     )`;
+    // One read only key per account for the Claude connector (only its sha256 is stored).
+    await sql`CREATE TABLE IF NOT EXISTS insights_mcp_keys (
+      account_id bigint PRIMARY KEY REFERENCES insights_accounts (id) ON DELETE CASCADE,
+      key_hash text NOT NULL UNIQUE,
+      created_at timestamptz NOT NULL DEFAULT now(),
+      last_used_at timestamptz
+    )`;
     await sql`CREATE TABLE IF NOT EXISTS insights_account_autopilot (
       account_id bigint PRIMARY KEY REFERENCES insights_accounts (id) ON DELETE CASCADE,
       enabled boolean NOT NULL DEFAULT false,

@@ -18,6 +18,7 @@ import { trafficCheck } from "./autopilot/guards";
 import { updateRollingOut } from "./autopilot/google-updates";
 import { isSabbath } from "./autopilot/sabbath";
 import crypto from "crypto";
+import { createMcpKey, mcpKeyStatus, revokeMcpKey } from "./mcp";
 import { accountEmail, cleanEmail, currentAccount, extraAdmins, isAdminEmail, readCookie, saveExtraAdmins, sessionCookie, upsertAccount, type Account } from "./accounts";
 import { acceptInvite, declineInvite, inviteMember, MEMBER_GOOGLE_REFUSAL, memberRefusal, OWNER_ONLY, ownBusinessId, removeMember, signInLanding, switchRole, teamView } from "./members";
 import { accountsDueForAudit, auditPass } from "./autopilot/site-audit";
@@ -3182,4 +3183,25 @@ export async function facebookRemoved(req: Request): Promise<Response> {
   }
   const code = crypto.createHash("sha256").update(`facebook-removed:${user}`).digest("hex").slice(0, 16);
   return json({ url: `${appOrigin(req)}/privacy`, confirmation_code: code });
+}
+
+// ---------- Claude connector (read only MCP link) ----------
+
+export async function mcpStatus(req: Request): Promise<Response> {
+  return withAccount(req, async (account) => json(await mcpKeyStatus(account.id)));
+}
+
+/** Makes a new private link (the old one stops working). The link is shown once; only its hash is kept. */
+export async function mcpNewKey(req: Request): Promise<Response> {
+  return withAccount(req, async (account) => {
+    const key = await createMcpKey(account.id);
+    return json({ ok: true, url: `${appOrigin(req)}/mcp/${key}` });
+  });
+}
+
+export async function mcpRevoke(req: Request): Promise<Response> {
+  return withAccount(req, async (account) => {
+    await revokeMcpKey(account.id);
+    return json({ ok: true });
+  });
 }

@@ -162,6 +162,8 @@ export function SettingsPanel({ connection, account, onClose, onChanged }: {
               )}
             </label>
 
+            <ClaudeConnector />
+
             {saveError && <p className="text-sm text-dash-down">{saveError}</p>}
 
             <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
@@ -587,6 +589,87 @@ function TeamBox() {
 
       {!data && !note && <p className="text-dash-muted">Loading the team…</p>}
       {note && <p className="text-xs text-dash-ink">{note}</p>}
+    </div>
+  );
+}
+
+/** A private, read only link that lets Claude read this site's Search Console and Analytics. */
+function ClaudeConnector() {
+  const [status, setStatus] = useState<{ active: boolean; createdAt?: string; lastUsedAt?: string | null } | null>(null);
+  const [url, setUrl] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    fetch("/api/mcp")
+      .then((r) => r.json())
+      .then(setStatus)
+      .catch(() => setStatus({ active: false }));
+  }, []);
+
+  async function call(path: string) {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch(path, { method: "POST" });
+      const body = await res.json();
+      if (!res.ok) throw new Error(body.error ?? "Something went wrong");
+      setUrl(body.url ?? null);
+      setCopied(false);
+      setStatus(body.url ? { active: true, createdAt: new Date().toISOString(), lastUsedAt: null } : { active: false });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Something went wrong");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const day = (v?: string | null) => (v ? new Date(v).toLocaleDateString() : "never");
+
+  return (
+    <div className="rounded-xl border border-dash-line bg-white p-4 text-sm">
+      <p className="font-semibold">Connect to Claude</p>
+      <p className="mt-1 text-dash-muted">
+        A private link that lets Claude read this site&apos;s Search Console and Analytics. Read only: it can&apos;t change anything.
+        In Claude, open Settings, then Connectors, then Add custom connector, and paste the link.
+      </p>
+      {url && (
+        <div className="mt-3 space-y-2">
+          <code className="block break-all rounded-lg bg-dash-bg p-2 text-xs">{url}</code>
+          <button
+            onClick={() => navigator.clipboard?.writeText(url).then(() => setCopied(true))}
+            className="text-sm font-semibold text-dash-green hover:underline"
+          >
+            {copied ? "Copied" : "Copy link"}
+          </button>
+          <p className="text-xs text-dash-muted">Keep it private. It is shown only once; make a new one any time.</p>
+        </div>
+      )}
+      {!url && status?.active && (
+        <p className="mt-3 text-xs text-dash-muted">
+          A link is active. Made {day(status.createdAt)}, last used {day(status.lastUsedAt)}.
+        </p>
+      )}
+      {error && <p className="mt-2 text-sm text-dash-down">{error}</p>}
+      <div className="mt-3 flex flex-wrap items-center gap-4">
+        <button
+          onClick={() => call("/api/mcp/key")}
+          disabled={busy || !status}
+          className="rounded-xl bg-dash-green px-4 py-2 text-sm font-semibold text-white hover:bg-dash-deep disabled:opacity-60"
+        >
+          {status?.active ? "Make a new link" : "Make my link"}
+        </button>
+        {status?.active && (
+          <ConfirmButton
+            label="Turn off"
+            confirmLabel="Click again to turn off"
+            onConfirm={() => call("/api/mcp/revoke")}
+            disabled={busy}
+            className="text-sm font-semibold text-dash-down hover:underline disabled:opacity-60"
+          />
+        )}
+      </div>
     </div>
   );
 }

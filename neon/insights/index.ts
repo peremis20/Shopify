@@ -1,5 +1,6 @@
 import * as api from "@/lib/analytics/handlers";
 import { sql } from "@/lib/analytics/db";
+import { mcpEndpoint } from "@/lib/analytics/mcp";
 import { homeHtml, privacyHtml, termsHtml } from "./legal";
 
 /**
@@ -144,6 +145,9 @@ const routes: Record<string, Handler> = {
   "GET /api/shopify/callback": api.shopifyCallback,
   "POST /api/shopify/disconnect": api.shopifyDisconnect,
   "POST /api/shopify/webhooks": api.shopifyWebhook,
+  "GET /api/mcp": api.mcpStatus,
+  "POST /api/mcp/key": api.mcpNewKey,
+  "POST /api/mcp/revoke": api.mcpRevoke,
 };
 
 /**
@@ -294,6 +298,20 @@ export default {
     // X-Neon-* headers, so this header proves the call came from a trigger.
     if (req.method === "POST" && path === "/api/autopilot/tick" && req.headers.get("x-neon-trigger-invocation-id")) {
       return api.autopilotTick();
+    }
+
+    // The read only Claude connector. The private key in the address is the credential.
+    const mcp = path.match(/^\/mcp\/([A-Za-z0-9_-]+)$/);
+    if (mcp) {
+      try {
+        return await mcpEndpoint(req, mcp[1]);
+      } catch (err) {
+        const message = api.publicError(err, "MCP");
+        return new Response(JSON.stringify({ jsonrpc: "2.0", id: null, error: { code: -32603, message } }), {
+          status: 500,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
     }
 
     const handler = routes[`${req.method} ${path}`];
