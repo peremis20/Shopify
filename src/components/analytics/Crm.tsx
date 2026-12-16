@@ -1069,7 +1069,7 @@ function StagesDialog({ stages, settings, templates, onClose, onDone }: { stages
     <Dialog title="CRM settings" onClose={onClose}>
       <p className="text-sm font-semibold text-dash-ink">Pipeline stages</p>
       <p className="text-sm text-dash-muted">
-        One stage per line, in order. Rename a stage in its place and its contacts stay with it. Contacts in a stage you take out move to the first stage. A stage named Client or Won counts as a sale, and Lost as a closed deal; neither gets follow up reminders. Every segment uses the same stages.
+        One stage per line, in order. Rename a stage in its place and its contacts stay with it. Contacts in a stage you take out move to the first stage. A stage named Client or Won counts as a sale, and Lost as a closed deal; none of these get follow up reminders. Every segment uses the same stages.
       </p>
       <textarea className={`${field} mt-2 min-h-[160px]`} value={list} onChange={(e) => setList(e.target.value)} />
       <p className="mt-4 text-sm font-semibold text-dash-ink">Segments</p>

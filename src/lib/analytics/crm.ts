@@ -197,15 +197,20 @@ export async function readStages(accountId: string): Promise<string[]> {
   return DEFAULT_STAGES;
 }
 
-/** Where each old default stage goes in the Cold, Warm, Client journey. */
-export const OLD_STAGE_TO_JOURNEY: Record<string, string> = { New: "Cold", Contacted: "Warm", Meeting: "Warm", Proposal: "Warm", Won: "Client", Lost: "Cold" };
+/** Where each old default stage goes in the Cold, Warm, Client journey (Lost deals are archived instead). */
+export const OLD_STAGE_TO_JOURNEY: Record<string, string> = { New: "Cold", Contacted: "Warm", Meeting: "Warm", Proposal: "Warm", Won: "Client" };
 
 async function moveToJourney(accountId: string): Promise<void> {
   for (const [from, to] of Object.entries(OLD_STAGE_TO_JOURNEY)) {
-    await sql`WITH moved AS (UPDATE insights_crm_contacts SET stage = ${to}, stage_changed_at = now(), updated_at = now()
+    // stage_changed_at stays as it was, so an old sale isn't counted as won this month.
+    await sql`WITH moved AS (UPDATE insights_crm_contacts SET stage = ${to}, updated_at = now()
         WHERE account_id = ${accountId} AND stage = ${from} RETURNING id)
       INSERT INTO insights_crm_activities (account_id, contact_id, kind, subject) SELECT ${accountId}, id, 'stage', ${`Moved to ${to} (the pipeline is now Cold, Warm, Client)`} FROM moved`;
   }
+  // A lost deal isn't reopened as Cold: it is archived with its history, and Restore brings it back.
+  await sql`WITH moved AS (UPDATE insights_crm_contacts SET archived = true, updated_at = now()
+      WHERE account_id = ${accountId} AND stage = 'Lost' AND NOT archived RETURNING id)
+    INSERT INTO insights_crm_activities (account_id, contact_id, kind, subject) SELECT ${accountId}, id, 'stage', 'Archived as a lost deal (the pipeline is now Cold, Warm, Client)' FROM moved`;
   await sql`INSERT INTO insights_settings (key, value) VALUES (${stagesKey(accountId)}, ${JSON.stringify(DEFAULT_STAGES)}) ON CONFLICT (key) DO NOTHING`;
 }
 
@@ -544,7 +549,14 @@ export async function archiveContact(accountId: string, id: unknown, archived = 
   await schema();
   const cid = await owned(accountId, id);
   if (!cid) throw new Error("That contact isn't here anymore.");
+  // Read first: on an account not yet moved to the new journey, this runs that move before the contact is restored.
+  const stages = await readStages(accountId);
   await sql`UPDATE insights_crm_contacts SET archived = ${archived}, updated_at = now() WHERE id = ${cid}`;
+  if (archived) return;
+  // Restored into a stage that is no longer on the pipeline (like an old Lost deal): it goes to the first stage so it shows.
+  const [moved] = await sql`UPDATE insights_crm_contacts SET stage = ${stages[0]}, stage_changed_at = now()
+    WHERE id = ${cid} AND NOT (stage = ANY(string_to_array(${stages.join("\n")}, chr(10)))) RETURNING id`;
+  if (moved) await log(accountId, cid, "stage", `Moved to ${stages[0]}`);
 }
 
 /** The archived contacts, so one can be restored. */
