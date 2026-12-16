@@ -49,7 +49,7 @@ const money = (n: number) => `$${n.toLocaleString("en-US", { maximumFractionDigi
 const today = () => new Date().toISOString().slice(0, 10);
 const shortDate = (iso: string) => new Date(iso.length === 10 ? `${iso}T12:00:00` : iso).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 const label = (c: Pick<Contact, "name" | "company" | "email">) => c.name || c.company || c.email || "No name";
-const closedStage = (s: string) => /^(won|client|lost)$/i.test(s);
+const closedStage = (s: string) => /^(won|lost)$/i.test(s);
 const btn = "rounded-lg px-3 py-1.5 text-sm font-semibold disabled:opacity-60";
 const primary = `${btn} bg-dash-green text-white hover:bg-dash-deep`;
 const quiet = `${btn} border border-dash-line text-dash-ink hover:bg-black/5`;
@@ -594,8 +594,6 @@ function ContactPanel({ id, data, onClose, onChanged, onOpenId }: { id: string; 
   const [orders, setOrders] = useState<ContactOrders | "access" | "failed" | null>(null);
   const [files, setFiles] = useState<ContactFile[]>([]);
   const [mail, setMail] = useState(false);
-  // A note typed straight into the details panel, saved on the company's history.
-  const [quickNote, setQuickNote] = useState("");
   // Tags are typed as one line and split on commas when saved, so typing never jumps or adds spaces.
   const [tagText, setTagText] = useState("");
   const loadOne = useCallback(async () => {
@@ -651,50 +649,6 @@ function ContactPanel({ id, data, onClose, onChanged, onOpenId }: { id: string; 
             <button className={quiet} onClick={() => setNote({ kind: "reply", subject: "", body: "", due: "" })}>They replied</button>
             <button className={quiet} onClick={() => setEditing(true)}>Edit</button>
             {c.phone && <a className={quiet} href={`tel:${c.phone}`}>Call {c.phone}</a>}
-          </div>
-        )}
-
-        {id !== "new" && !editing && (
-          <div className="mt-4 rounded-xl border border-dash-line p-3">
-            <p className="text-xs text-dash-muted">Journey</p>
-            <div className="mt-1 flex flex-wrap gap-2" role="group" aria-label="Move to stage">
-              {data.stages.map((s) => (
-                <button
-                  key={s}
-                  disabled={busy || c.stage === s}
-                  aria-pressed={c.stage === s}
-                  className={c.stage === s ? `${btn} bg-dash-ink text-white disabled:opacity-100` : quiet}
-                  onClick={() => run({ action: "move", id, stage: s })}
-                >
-                  {s}
-                </button>
-              ))}
-            </div>
-            <p className="mt-3 text-xs text-dash-muted">Notes</p>
-            <textarea
-              className={`${field} mt-1 min-h-[80px]`}
-              placeholder="Anything to remember about this company, like who you spoke with or what they need"
-              value={quickNote}
-              onChange={(e) => setQuickNote(e.target.value)}
-            />
-            <button
-              disabled={busy || !quickNote.trim()}
-              className={`${primary} mt-2`}
-              onClick={() => run({ action: "activity", id, activity: { kind: "note", subject: "", body: quickNote.trim(), due: "" } }, () => setQuickNote(""))}
-            >
-              Save note
-            </button>
-            {acts.some((a) => a.kind === "note") && (
-              <ul className="mt-3 space-y-2">
-                {acts.filter((a) => a.kind === "note").slice(0, 5).map((a) => (
-                  <li key={a.id} className="text-sm">
-                    <span className="text-xs text-dash-muted">{shortDate(a.at)}</span>
-                    {a.subject && <span className="ml-2 font-semibold text-dash-ink">{a.subject}</span>}
-                    {a.body && <p className="whitespace-pre-wrap text-dash-ink break-words [overflow-wrap:anywhere]">{a.body}</p>}
-                  </li>
-                ))}
-              </ul>
-            )}
           </div>
         )}
 
@@ -1069,7 +1023,7 @@ function StagesDialog({ stages, settings, templates, onClose, onDone }: { stages
     <Dialog title="CRM settings" onClose={onClose}>
       <p className="text-sm font-semibold text-dash-ink">Pipeline stages</p>
       <p className="text-sm text-dash-muted">
-        One stage per line, in order. Rename a stage in its place and its contacts stay with it. Contacts in a stage you take out move to the first stage. A stage named Client or Won counts as a sale, and Lost as a closed deal; none of these get follow up reminders. Every segment uses the same stages.
+        One stage per line, in order. Rename a stage in its place and its contacts stay with it. Contacts in a stage you take out move to the first stage. Stages named Won or Lost count as closed deals.
       </p>
       <textarea className={`${field} mt-2 min-h-[160px]`} value={list} onChange={(e) => setList(e.target.value)} />
       <p className="mt-4 text-sm font-semibold text-dash-ink">Segments</p>
