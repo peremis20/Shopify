@@ -1,21 +1,28 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cleanContact, cleanStages, DEFAULT_STAGES, fillTemplate } from "../src/lib/analytics/crm";
+import { cleanContact, cleanStages, DEFAULT_STAGES, fillTemplate, isWonStage } from "../src/lib/analytics/crm";
 import { parseCsv, rowsToContacts } from "../src/lib/analytics/csv";
 
 test("a contact is cleaned: stage matched, value read, tags split, bad email refused", () => {
-  const c = cleanContact({ name: " Ana Lopez ", email: "ANA@Example.com", stage: "proposal", value: "$1,250.50", tags: "clinic, vip, clinic", followUp: "2026-12-01" }, DEFAULT_STAGES)!;
+  const c = cleanContact({ name: " Ana Lopez ", email: "ANA@Example.com", stage: "warm", value: "$1,250.50", tags: "clinic, vip, clinic", followUp: "2026-12-01" }, DEFAULT_STAGES)!;
   assert.equal(c.name, "Ana Lopez");
   assert.equal(c.email, "ana@example.com");
-  assert.equal(c.stage, "Proposal");
+  assert.equal(c.stage, "Warm");
   assert.equal(c.value, 1250.5);
   assert.deepEqual(c.tags, ["clinic", "vip"]);
   assert.equal(c.followUp, "2026-12-01");
   assert.equal(cleanContact({ name: "x", email: "not an email" }, DEFAULT_STAGES), null);
   assert.equal(cleanContact({}, DEFAULT_STAGES), null);
-  assert.equal(cleanContact({ company: "Acme", stage: "Nope", value: "-5", followUp: "tomorrow" }, DEFAULT_STAGES)!.stage, "New");
+  assert.equal(cleanContact({ company: "Acme", stage: "Nope", value: "-5", followUp: "tomorrow" }, DEFAULT_STAGES)!.stage, "Cold");
   assert.equal(cleanContact({ company: "Acme", value: "-5" }, DEFAULT_STAGES)!.value, 0);
   assert.equal(cleanContact({ company: "Acme", followUp: "tomorrow" }, DEFAULT_STAGES)!.followUp, null);
+});
+
+test("the default journey is Cold, Warm, Client, and Client counts as a sale", () => {
+  assert.deepEqual(DEFAULT_STAGES, ["Cold", "Warm", "Client"]);
+  assert.equal(isWonStage("Client"), true);
+  assert.equal(isWonStage("won"), true);
+  assert.equal(isWonStage("Warm"), false);
 });
 
 test("stages: 2 to 12, no repeats", () => {

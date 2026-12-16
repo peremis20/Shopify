@@ -19,7 +19,11 @@ import { cleanProducts, matchProducts, type PitchProduct } from "./pitch";
  * Each site keeps its own contacts only.
  */
 
-export const DEFAULT_STAGES = ["New", "Contacted", "Meeting", "Proposal", "Won", "Lost"];
+/** A simple three step journey: not talked yet, talking, buying. Owners can rename or add steps in CRM settings. */
+export const DEFAULT_STAGES = ["Cold", "Warm", "Client"];
+
+/** Stages that count as a closed sale (for "won this month" and the open value). */
+export const isWonStage = (s: string) => /^(won|client)$/i.test(s.trim());
 
 export interface Contact {
   id: string;
@@ -187,7 +191,22 @@ export async function readStages(accountId: string): Promise<string[]> {
   } catch {
     /* an unreadable list falls back to the defaults */
   }
+  // An account that never saved its own stages was on the old six step defaults. Its contacts move to the matching
+  // step of the new journey once (each move on the timeline), and the new list is saved so this runs only once.
+  if (!row) await moveToJourney(accountId);
   return DEFAULT_STAGES;
+}
+
+/** Where each old default stage goes in the Cold, Warm, Client journey. */
+export const OLD_STAGE_TO_JOURNEY: Record<string, string> = { New: "Cold", Contacted: "Warm", Meeting: "Warm", Proposal: "Warm", Won: "Client", Lost: "Cold" };
+
+async function moveToJourney(accountId: string): Promise<void> {
+  for (const [from, to] of Object.entries(OLD_STAGE_TO_JOURNEY)) {
+    await sql`WITH moved AS (UPDATE insights_crm_contacts SET stage = ${to}, stage_changed_at = now(), updated_at = now()
+        WHERE account_id = ${accountId} AND stage = ${from} RETURNING id)
+      INSERT INTO insights_crm_activities (account_id, contact_id, kind, subject) SELECT ${accountId}, id, 'stage', ${`Moved to ${to} (the pipeline is now Cold, Warm, Client)`} FROM moved`;
+  }
+  await sql`INSERT INTO insights_settings (key, value) VALUES (${stagesKey(accountId)}, ${JSON.stringify(DEFAULT_STAGES)}) ON CONFLICT (key) DO NOTHING`;
 }
 
 /** Cleans a stage list the owner typed: names kept short, no repeats, 2 to 12 stages. */
@@ -344,7 +363,7 @@ export async function crmView(accountId: string, segment = "", cards = 10) {
             WHERE t.account_id = ${accountId} AND t.kind = 'task' AND NOT t.done ORDER BY t.due NULLS LAST, t.at LIMIT 300))
       UNION ALL
       (SELECT c.*, (SELECT count(*) FROM insights_crm_activities a WHERE a.contact_id = c.id AND a.kind = 'task' AND NOT a.done) AS open_tasks
-        FROM insights_crm_contacts c WHERE c.account_id = ${accountId} AND NOT c.archived AND c.follow_up IS NOT NULL AND lower(c.stage) NOT IN ('won', 'lost')
+        FROM insights_crm_contacts c WHERE c.account_id = ${accountId} AND NOT c.archived AND c.follow_up IS NOT NULL AND lower(c.stage) NOT IN ('won', 'client', 'lost')
         ORDER BY c.follow_up LIMIT 200)
       UNION ALL
       (SELECT c.*, (SELECT count(*) FROM insights_crm_activities a WHERE a.contact_id = c.id AND a.kind = 'task' AND NOT a.done) AS open_tasks
@@ -357,7 +376,7 @@ export async function crmView(accountId: string, segment = "", cards = 10) {
       WHERE account_id = ${accountId} AND NOT archived AND (${seg} = '' OR segment = ${seg}) GROUP BY stage`,
     sql`SELECT segment, count(*) AS n FROM insights_crm_contacts WHERE account_id = ${accountId} AND NOT archived GROUP BY segment`,
     sql`SELECT coalesce(sum(value), 0) AS value FROM insights_crm_contacts WHERE account_id = ${accountId} AND NOT archived
-      AND lower(stage) = 'won' AND stage_changed_at >= date_trunc('month', now()) AND (${seg} = '' OR segment = ${seg})`,
+      AND lower(stage) IN ('won', 'client') AND stage_changed_at >= date_trunc('month', now()) AND (${seg} = '' OR segment = ${seg})`,
   ]);
   const seen = new Set<string>();
   const contacts = [...board, ...extra].map(contactOf).filter((c) => (seen.has(c.id) ? false : (seen.add(c.id), true)));
@@ -366,7 +385,7 @@ export async function crmView(accountId: string, segment = "", cards = 10) {
   const segmentCounts: Record<string, number> = {};
   for (const r of bySegment) segmentCounts[String(r.segment ?? "")] = Number(r.n);
   const total = Object.values(stageCounts).reduce((a, x) => a + x.n, 0);
-  const openValue = Object.entries(stageCounts).filter(([st]) => !/^(won|lost)$/i.test(st)).reduce((a, [, x]) => a + x.value, 0);
+  const openValue = Object.entries(stageCounts).filter(([st]) => !isWonStage(st) && !/^lost$/i.test(st)).reduce((a, [, x]) => a + x.value, 0);
   return {
     stages,
     segment: seg,
@@ -510,7 +529,7 @@ export async function moveContact(accountId: string, id: unknown, stage: unknown
     await log(accountId, cid, "stage", `Moved to ${to}`);
     // A won deal is news for the whole team: the Strategist plans with it and the weekly report shows it.
     // Only a business from a public listing is named; anything else (a website request, a person) stays unnamed.
-    if (/^won$/i.test(to)) {
+    if (isWonStage(to)) {
       const [c] = await sql`SELECT company, kind, address, source FROM insights_crm_contacts WHERE id = ${cid}`;
       const listed = c?.source === "Prospect finder";
       const who = listed ? plainCompany(c?.company ?? "") : "";
@@ -1104,7 +1123,7 @@ export async function addDueFollowUps(accountId: string): Promise<number> {
         'Added by the CRM: nothing was logged from them since this email. Mark it done once you follow up, or log their reply.',
         current_date, 'noreply:' || e.id
       FROM insights_crm_activities e
-      JOIN insights_crm_contacts c ON c.id = e.contact_id AND NOT c.archived AND lower(c.stage) NOT IN ('won', 'lost')
+      JOIN insights_crm_contacts c ON c.id = e.contact_id AND NOT c.archived AND lower(c.stage) NOT IN ('won', 'client', 'lost')
       WHERE e.account_id = ${accountId} AND e.kind = 'email' AND e.at < now() - make_interval(days => ${followUpDays}::int)
         AND e.at > now() - interval '60 days' AND e.at > ${since}::timestamptz
         AND NOT EXISTS (SELECT 1 FROM insights_crm_activities x WHERE x.contact_id = e.contact_id AND x.at > e.at
