@@ -1006,20 +1006,27 @@ Keep the SEO title and description if they are already strong for this search; y
         metaDescription: descChanged ? metaDescription : "",
         contentSectionHtml: section,
       }),
-      { keepTitle: true, keepDescription: true, keepSection: true, betterTitle: "", betterDescription: "" },
+      { keepTitle: true, keepDescription: true, keepSection: true, dropSectionBlocks: [], sectionReason: "", betterTitle: "", betterDescription: "" },
     );
     const better = (text: string, max: number) => (text && sound(text) && !hasAiTell(text) ? trimWords(polish(text), max) : "");
     const keepOr = (kept: boolean, mine: string, current: string | null) => (kept ? mine : (current ?? ""));
     metaTitle = better(r.betterTitle, 70) || (titleChanged ? keepOr(r.keepTitle, metaTitle, page.metaTitle) : metaTitle);
     metaDescription = better(r.betterDescription, 170) || (descChanged ? keepOr(r.keepDescription, metaDescription, page.metaDescription) : metaDescription);
     // Turned down: the part would have changed and the current one stays.
+    const before = section;
+    section = reviewedSection(section, r);
     const turnedDown = [
       titleChanged && metaTitle === (page.metaTitle ?? "") ? "SEO title" : "",
       descChanged && metaDescription === (page.metaDescription ?? "") ? "meta description" : "",
-      section && !r.keepSection ? "new section" : "",
+      before && !section ? "new section" : "",
     ].filter(Boolean);
-    if (turnedDown.length) reviewNote = `The reviewing AI turned down the ${turnedDown.join(", ")}, so ${turnedDown.length === 1 ? "it was" : "they were"} left out.`;
-    if (!r.keepSection) section = "";
+    // The reviewer's own words go to the owner, so they get the same polish and AI tell check as everything else.
+    const reason = ownerText(r.sectionReason).trim();
+    const why = reason && !hasAiTell(reason) ? ` About the section: ${reason.replace(/([^.!?])$/, "$1.")}` : "";
+    const notes: string[] = [];
+    if (turnedDown.length) notes.push(`The reviewing AI turned down the ${turnedDown.join(", ")}, so ${turnedDown.length === 1 ? "it was" : "they were"} left out.`);
+    if (section && section !== before) notes.push("The reviewing AI kept the new section but removed some of its lines.");
+    if (notes.length) reviewNote = `${notes.join(" ")}${before && section !== before ? why : ""}`;
   }
   return {
     metaTitle,
@@ -2241,7 +2248,7 @@ async function reviewImprovement(
   /** The real data the writer had: Search Console, page one, search volumes, this site's measured results. */
   briefs: string[],
   change: { metaTitle: string; metaDescription: string; contentSectionHtml: string }
-): Promise<{ keepTitle: boolean; keepDescription: boolean; keepSection: boolean; betterTitle: string; betterDescription: string }> {
+): Promise<SectionReview> {
   const prompt = `You are a senior SEO checking another writer's change to a page before it goes live. Your job is to stop mistakes and make it rank faster.
 
 Search the page is aimed at: ${query}
@@ -2258,12 +2265,13 @@ ${plainText(page.body).slice(0, 8000)}
 
 Proposed SEO title: ${change.metaTitle || "(unchanged)"}
 Proposed meta description: ${change.metaDescription || "(unchanged)"}
-Proposed new section: ${change.contentSectionHtml ? `\n"""\n${change.contentSectionHtml}\n"""` : "(none)"}
+Proposed new section, numbered by block: ${change.contentSectionHtml ? `\n${blocksOf(change.contentSectionHtml, true).map((b, i) => `[${i}] ${b}`).join("\n")}` : "(none)"}
 
 For each proposed part, keep it only if the data supports it: it matches what people searching that want (Search Console and page one above), is at least as good as the current one, reads naturally (no keyword stuffing), and states nothing the page text doesn't support. When unsure, do not keep it.
+For the new section, judge each numbered block on its own: list in dropSectionBlocks every block that fails these rules (a dropped heading takes its section with it), and set keepSection to false only when what would be left doesn't help people with this search. In sectionReason, say in one short sentence why you dropped blocks or turned the section down (empty when you kept all of it).
 ${page.type === "product" || page.type === "collection" ? `For this ${page.type} page, the SEO title should also say plainly what is sold and the problem it solves (search titles keep their own length limits above):\n${COPY_RULES}` : ""}
 If you can write a clearly stronger SEO title (under 60 characters) or meta description (under 155 characters) for this search, using only what the page supports, give it in betterTitle or betterDescription; otherwise return an empty string. No hyphens or dashes.`;
-  const out = await askJson<{ keepTitle: boolean; keepDescription: boolean; keepSection: boolean; betterTitle: string; betterDescription: string }>(
+  const out = await askJson<Partial<SectionReview>>(
     reviewerOf(ai),
     prompt,
     {
@@ -2272,19 +2280,47 @@ If you can write a clearly stronger SEO title (under 60 characters) or meta desc
         keepTitle: { type: "boolean" },
         keepDescription: { type: "boolean" },
         keepSection: { type: "boolean" },
+        dropSectionBlocks: { type: "array", items: { type: "integer" } },
+        sectionReason: { type: "string" },
         betterTitle: { type: "string" },
         betterDescription: { type: "string" },
       },
-      required: ["keepTitle", "keepDescription", "keepSection", "betterTitle", "betterDescription"],
+      required: ["keepTitle", "keepDescription", "keepSection", "dropSectionBlocks", "sectionReason", "betterTitle", "betterDescription"],
     }
   );
   return {
     keepTitle: out.keepTitle === true,
     keepDescription: out.keepDescription === true,
     keepSection: out.keepSection === true,
+    dropSectionBlocks: (Array.isArray(out.dropSectionBlocks) ? out.dropSectionBlocks : []).map(Number).filter(Number.isInteger),
+    sectionReason: String(out.sectionReason ?? "").trim().slice(0, 300),
     betterTitle: (out.betterTitle ?? "").trim(),
     betterDescription: (out.betterDescription ?? "").trim(),
   };
+}
+
+/** The reviewing AI's verdict on a page change. A new section is judged block by block, so one weak line doesn't sink it. */
+export interface SectionReview {
+  keepTitle: boolean;
+  keepDescription: boolean;
+  keepSection: boolean;
+  /** Blocks of the new section to remove (numbered as blocksOf counts them with headings). */
+  dropSectionBlocks: number[];
+  /** Why blocks were dropped or the section turned down, for the run notes. */
+  sectionReason: string;
+  betterTitle: string;
+  betterDescription: string;
+}
+
+/**
+ * Applies the reviewer's verdict to a new section: nothing when it was turned down, otherwise the section minus the
+ * blocks it dropped, and nothing when no paragraph or list item is left.
+ */
+export function reviewedSection(section: string, r: Pick<SectionReview, "keepSection" | "dropSectionBlocks">): string {
+  if (!section || !r.keepSection) return "";
+  const drop = new Set(r.dropSectionBlocks);
+  const kept = drop.size ? dropBlocks(section, (_t, i) => drop.has(i), true) : section;
+  return blocksOf(kept).length ? kept : "";
 }
 
 /** A second AI checks a new article before it is published: right for the search and the site, nothing invented, nothing missing. */

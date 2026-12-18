@@ -519,3 +519,16 @@ test("idea finder: a People also ask question becomes a plain search", () => {
   assert.equal(asSearch("What is magnesium threonate good for?"), "what is magnesium threonate good for");
   assert.equal(asSearch("  Best  sleep aids (natural)! "), "best sleep aids natural");
 });
+
+test("page change review: a new section loses only the blocks the reviewer drops, and nothing when it's turned down", async () => {
+  const { reviewedSection } = await import("../src/lib/analytics/autopilot/writer");
+  const section = "<h2>How to take it</h2><p>Take it with dinner.</p><p>A weak line.</p><h3>Extra</h3><p>Only under extra.</p>";
+  assert.equal(reviewedSection(section, { keepSection: false, dropSectionBlocks: [] }), "");
+  assert.equal(reviewedSection(section, { keepSection: true, dropSectionBlocks: [] }), section);
+  const kept = reviewedSection(section, { keepSection: true, dropSectionBlocks: [2, 3] });
+  assert.ok(kept.includes("Take it with dinner."));
+  assert.ok(!kept.includes("A weak line."));
+  assert.ok(!kept.includes("Only under extra."), "a dropped heading takes its section with it");
+  assert.equal(reviewedSection(section, { keepSection: true, dropSectionBlocks: [1, 2, 3, 4] }), "", "headings alone are not a section");
+  assert.equal(reviewedSection("", { keepSection: true, dropSectionBlocks: [] }), "");
+});
