@@ -19,7 +19,7 @@ export interface AgentScore {
 }
 
 const CHANGE_AGENTS: { agent: string; fields: string[]; unit: [string, string]; ranked?: false; judged?: string }[] = [
-  { agent: "Page improver", fields: ["meta_title", "meta_description", "content", "alt", "schema"], unit: ["change", "changes"] },
+  { agent: "Page improver", fields: ["meta_title", "meta_description", "heading", "content", "alt", "schema"], unit: ["change", "changes"] },
   { agent: "Link builder", fields: ["internal_link"], unit: ["link", "links"] },
   { agent: "Article writer", fields: ["new_article"], unit: ["article", "articles"], judged: "Judged by the Pruning agent after three months." },
   // Repairs and take downs aren't judged by a page's ranking.

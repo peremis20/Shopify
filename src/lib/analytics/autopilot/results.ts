@@ -7,6 +7,7 @@ import { ensureSchema, sql } from "../db";
 const LABEL: Record<string, string> = {
   meta_title: "SEO titles",
   meta_description: "meta descriptions",
+  heading: "page headings",
   content: "new sections on pages",
   internal_link: "links between pages",
   new_article: "new articles",

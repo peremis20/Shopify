@@ -62,7 +62,14 @@ const MIN_KEPT = 2;
  * far bigger than the site's own monthly Google visitors, or a hard one (difficulty over 35) while the site is small,
  * waits. Pure, so it can be tested.
  */
-export function withinReach(monthlySearches: number | null | undefined, difficulty: number | null | undefined, visitors: number | null): boolean {
+export function withinReach(
+  monthlySearches: number | null | undefined,
+  difficulty: number | null | undefined,
+  visitors: number | null,
+  strength: number | null = null,
+): boolean {
+  // A weak site (Open PageRank, 0 to 10) waits on hard searches whatever its traffic: the stronger it gets, the harder it can aim.
+  if (strength !== null && difficulty != null && difficulty > 35 + strength * 8) return false;
   // Site size unknown (no Search Console, or it couldn't be read): nothing is held back on a guess.
   if (visitors === null) return true;
   const v = visitors;
@@ -167,7 +174,9 @@ async function gatherFacts(accountId: string, conn: Connection | null, ourDomain
   const found = await readIdeas(accountId).catch(() => null);
   // Easy searches first, harder ones as the site grows: searches out of reach now aren't offered to the plan at all.
   const waiting = new Set<string>();
-  const reach = (keyword: string, monthly: number | null | undefined, difficulty: number | null | undefined) => withinReach(monthly, difficulty, visitors) || (waiting.add(keyword), false);
+  const hist = await readAuthorityHistory(accountId).catch(() => []);
+  const strength = hist.length ? hist[hist.length - 1].score : null;
+  const reach = (keyword: string, monthly: number | null | undefined, difficulty: number | null | undefined) => withinReach(monthly, difficulty, visitors, strength) || (waiting.add(keyword), false);
   const fresh = (found?.ideas ?? [])
     .filter((i) => i.monthlySearches !== null && !known.has(i.keyword) && !targets.some((t) => t.keyword === i.keyword))
     .filter((i) => reach(i.keyword, i.monthlySearches, null))
@@ -186,7 +195,7 @@ async function gatherFacts(accountId: string, conn: Connection | null, ourDomain
     lines.push("Keyword ideas not targeted yet: " + ideas.map((k) => `"${k.keyword}" (${k.monthlySearches}/mo${k.difficulty !== undefined ? `, difficulty ${k.difficulty}` : ""}${k.winnable === false ? ", page 1 crowded" : ""})`).join("; "));
     ideas.forEach((k) => known.add(k.keyword));
   }
-  if (waiting.size) lines.push(`${waiting.size} bigger or harder search ${waiting.size === 1 ? "idea waits" : "ideas wait"} until the site has more Google visitors.`);
+  if (waiting.size) lines.push(`${waiting.size} bigger or harder search ${waiting.size === 1 ? "idea waits" : "ideas wait"} until the site has more Google visitors or more authority from links.`);
 
   const changes = await sql`
     SELECT field, status, baseline_position, result_position FROM insights_autopilot_changes
@@ -197,7 +206,6 @@ async function gatherFacts(accountId: string, conn: Connection | null, ourDomain
   const articles = changes.filter((c) => c.field === "new_article").length;
   lines.push(`Last 30 days the agents made ${changes.length} changes (${articles} new articles); of ${measured.length} measured, ${up} moved up and ${down} moved down; ${changes.filter((c) => c.status === "reverted").length} were undone.`);
 
-  const hist = await readAuthorityHistory(accountId).catch(() => []);
   lines.push(hist.length ? `Site strength (Open PageRank, 0 to 10): ${hist[hist.length - 1].score}.` : "Site strength: not measured yet.");
   const prospects = await readProspects(accountId).catch(() => null);
   if (prospects) {

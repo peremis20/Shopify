@@ -23,6 +23,7 @@ interface State {
 const FIELD_LABEL: Record<ChangeField, string> = {
   meta_title: "SEO title",
   meta_description: "Meta description",
+  heading: "Page heading (H1)",
   content: "New section",
   alt: "Image alt text",
   internal_link: "Internal link",
@@ -38,6 +39,7 @@ const FIELD_LABEL: Record<ChangeField, string> = {
 const FIELD_LABEL_SIMPLE: Record<ChangeField, string> = {
   meta_title: "Title in Google",
   meta_description: "Summary in Google",
+  heading: "Main heading on the page",
   content: "New section",
   alt: "Image description",
   internal_link: "Link between your pages",

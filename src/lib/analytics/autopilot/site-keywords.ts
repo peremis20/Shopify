@@ -56,21 +56,49 @@ const BIG =
   /(^|\.)(healthline|webmd|mayoclinic|clevelandclinic|medicalnewstoday|verywellhealth|verywellmind|verywellfit|hopkinsmedicine|health\.harvard|everydayhealth|health|prevention|menshealth|womenshealth|eatingwell|forbes|nytimes|amazon|walmart|target|wikipedia|youtube|reddit|quora|pinterest|facebook|instagram|tiktok|google|apple|microsoft|linkedin|twitter|x|github|medium|yelp|ebay|etsy|cdc|nih|ncbi\.nlm\.nih|medlineplus|fda)\.(com|org|gov|edu|net)$|\.gov$|\.edu$/;
 export const isBig = (domain: string) => BIG.test(domain);
 
-/** How many page one results are smaller sites, and whether this site is already there. */
 /**
  * How many page one results are smaller sites, and whether this site is
  * already there. With Open PageRank, "smaller" means an authority score
  * under STRONG_AUTHORITY; without it, not on the list of big publishers.
+ * When this site's own strength is known, `beatable` counts the results no
+ * stronger than it (plus a small margin): those are the ones it can pass.
  */
-export async function room(results: SerpResult[], ourDomain: string): Promise<{ small: number; ours: number | null }> {
+export function pageOneRoom(
+  results: SerpResult[],
+  ourDomain: string,
+  scores: Map<string, number>,
+): { small: number; beatable: number | null; ours: number | null; strength: number | null } {
   const top = results.slice(0, 10);
-  const ours = top.find((r) => r.domain === ourDomain || r.domain.endsWith(`.${ourDomain}`))?.position ?? null;
-  const scores = (await authorityReady()) ? await authorityOf(top.map((r) => r.domain)).catch(() => new Map<string, number>()) : new Map<string, number>();
+  const bare = (d: string) => d.toLowerCase().replace(/^www\./, "");
+  const isOurs = (d: string) => !!ourDomain && (bare(d) === bare(ourDomain) || bare(d).endsWith(`.${bare(ourDomain)}`));
+  const ours = top.find((r) => isOurs(r.domain))?.position ?? null;
+  const strength = ourDomain ? scores.get(bare(ourDomain)) ?? null : null;
+  const others = top.filter((r) => !isOurs(r.domain));
   const weak = (domain: string) => {
-    const score = scores.get(domain.replace(/^www\./, ""));
+    const score = scores.get(bare(domain));
     return score === undefined ? !isBig(domain) : score < STRONG_AUTHORITY && !isBig(domain);
   };
-  return { small: top.filter((r) => weak(r.domain)).length, ours };
+  const beatable =
+    strength === null
+      ? null
+      : others.filter((r) => {
+          const score = scores.get(bare(r.domain));
+          return !isBig(r.domain) && (score === undefined ? strength >= 2 : score <= strength + BEAT_MARGIN);
+        }).length;
+  return { small: others.filter((r) => weak(r.domain)).length, beatable, ours, strength };
+}
+
+/** How far above this site's own strength a page one result can be and still be passed with better pages and links. */
+export const BEAT_MARGIN = 1;
+
+/** Page one has room for this site: it is already there, or at least 3 results are ones it can pass. */
+export const hasRoom = (r: { small: number; beatable: number | null; ours: number | null }) => r.ours !== null || (r.beatable ?? r.small) >= 3;
+
+export async function room(results: SerpResult[], ourDomain: string): Promise<{ small: number; beatable: number | null; ours: number | null; strength: number | null }> {
+  const top = results.slice(0, 10);
+  const domains = [...top.map((r) => r.domain), ...(ourDomain ? [ourDomain] : [])];
+  const scores = (await authorityReady()) ? await authorityOf(domains).catch(() => new Map<string, number>()) : new Map<string, number>();
+  return pageOneRoom(results, ourDomain, scores);
 }
 
 const STOP = new Set(
@@ -232,16 +260,21 @@ export async function refreshSiteKeywords(accountId: string, brand: string, serp
     for (const k of items.filter((i) => i.role === "main").slice(0, SERP_CHECKS)) {
       const serp = await fetchSerp(serperKey, k.keyword).catch(nullUnlessLimit);
       if (!serp) continue;
-      const { small, ours } = await room(serp.organic, ourDomain);
-      k.winnable = ours !== null || small >= 3;
+      const r = await room(serp.organic, ourDomain);
+      const { small, ours } = r;
+      const passable = r.beatable ?? small;
+      k.winnable = hasRoom(r);
       // Same page one lookup (cached for the day), so the 0 to 100 score costs nothing extra.
       k.difficulty = (await keywordDifficulty(k.keyword, serperKey, ourDomain).catch(() => null))?.score;
+      const sites = r.beatable === null ? "smaller sites" : "sites no stronger than yours";
       k.why =
         ours !== null
-          ? `You're #${ours}; ${small} smaller sites on page 1`
-          : small >= 3
-            ? `${small} smaller sites on page 1${k.why ? `, ${k.why}` : ""}`
-            : "Page 1 is mostly big, well known sites";
+          ? `You're #${ours}; ${passable} ${sites} on page 1`
+          : passable >= 3
+            ? `${passable} ${sites} on page 1${k.why ? `, ${k.why}` : ""}`
+            : r.beatable === null
+              ? "Page 1 is mostly big, well known sites"
+              : "Page 1 is mostly sites stronger than yours";
     }
   }
   // Main targets first (winnable, then Easy before Medium before Hard, then by searches), then the broad ones that support them.

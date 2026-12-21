@@ -638,6 +638,7 @@ async function suggestPlan(ctx: Ctx, runId: string, plan: Plan): Promise<string[
   if (improvement.metaDescription && improvement.metaDescription !== page.metaDescription) {
     await suggest("meta_description", page.metaDescription, improvement.metaDescription);
   }
+  if (improvement.heading) await suggest("heading", page.title, improvement.heading);
   if (improvement.contentSectionHtml) await suggest("content", null, improvement.contentSectionHtml);
   const body = improvement.contentSectionHtml ? `${page.body}\n${improvement.contentSectionHtml}` : page.body;
   const schema = await schemaFor(ctx, { ...page, metaDescription: improvement.metaDescription || page.metaDescription }, body).catch(() => null);
@@ -679,6 +680,8 @@ async function holdPlan(ctx: Ctx, runId: string, plan: Plan, w: SiteWriter): Pro
   if (improvement.metaDescription && improvement.metaDescription !== page.metaDescription) {
     await ((await can("meta_description", page.id)) ? hold : fix)("meta_description", page.metaDescription, improvement.metaDescription);
   }
+  // The visible heading is the page's own name on the site: always the owner's call, on the fix list.
+  if (improvement.heading) await fix("heading", page.title, improvement.heading);
   if (w.setAlt) for (const a of improvement.altTexts) await hold("alt", null, a.alt, a.imageId);
   if (improvement.contentSectionHtml && (page.type === "article" || page.type === "page")) {
     const blockId = `${runId}-content`;
@@ -832,6 +835,8 @@ async function applyPlan(ctx: Ctx, runId: string, plan: Plan): Promise<string[]>
       await apply("meta_description", page.metaDescription, improvement.metaDescription, () => w.setSeo(page.id, "description", improvement.metaDescription));
     } else await suggest("meta_description", page.metaDescription, improvement.metaDescription);
   }
+  // The visible heading is the page's own name on the site: never changed on its own, always the owner's call.
+  if (improvement.heading) await suggest("heading", page.title, improvement.heading);
   if (w.setAlt) {
     for (const a of improvement.altTexts) await apply("alt", null, a.alt, () => w.setAlt!(a.imageId, a.alt), a.imageId);
   }
@@ -1070,6 +1075,7 @@ async function runAutopilotChecked(accountId: string, conn: Connection | null, t
         if (improvement.metaTitle && improvement.metaTitle !== page.metaTitle) changes.push({ field: "meta_title", before: page.metaTitle, after: improvement.metaTitle });
         if (improvement.metaDescription && improvement.metaDescription !== page.metaDescription)
           changes.push({ field: "meta_description", before: page.metaDescription, after: improvement.metaDescription });
+        if (improvement.heading) changes.push({ field: "heading", before: page.title, after: improvement.heading });
         for (const a of improvement.altTexts) changes.push({ field: "alt", before: null, after: a.alt });
         if (improvement.contentSectionHtml && (page.type === "article" || page.type === "page"))
           changes.push({ field: "content", before: null, after: improvement.contentSectionHtml });

@@ -156,6 +156,8 @@ export interface PageImprovement {
   missingForIntent: string;
   /** What the reviewing AI turned down, in plain words. */
   reviewNote?: string;
+  /** A better visible page heading (H1) for this search, only suggested to the owner; empty keeps the current one. */
+  heading?: string;
 }
 
 const IMPROVEMENT_SCHEMA = {
@@ -184,6 +186,11 @@ const IMPROVEMENT_SCHEMA = {
         additionalProperties: false,
       },
     },
+    heading: {
+      type: "string",
+      description:
+        "The visible page heading (H1), 70 characters or fewer. Only when the current page title misses most main words of the search: a plain heading that carries them and still names what the page really is (keep the product or article name in it). Otherwise an empty string.",
+    },
     reason: { type: "string", description: "One or two sentences on what was missing and what this change fixes." },
     intentMatch: {
       type: "boolean",
@@ -195,7 +202,7 @@ const IMPROVEMENT_SCHEMA = {
       description: "If intentMatch is false: one sentence on what the page would need (a content idea for the store owner). Otherwise an empty string.",
     },
   },
-  required: ["metaTitle", "metaDescription", "contentSectionHtml", "altTexts", "reason", "intentMatch", "missingForIntent"],
+  required: ["metaTitle", "metaDescription", "contentSectionHtml", "altTexts", "heading", "reason", "intentMatch", "missingForIntent"],
   additionalProperties: false,
 };
 
@@ -939,6 +946,24 @@ export const titleFits = (title: string, current: string, query: string) => {
   return got >= need && got >= Math.min(queryCoverage(current, query), need);
 };
 
+/**
+ * A new visible heading (H1) is only worth suggesting when the current one misses the search's main words and the new
+ * one carries them, keeps a word of the current heading (so it still names the page), and is short. Otherwise "".
+ */
+export const headingFix = (proposed: string, current: string, query: string) => {
+  const h = proposed.trim();
+  if (!h || h.length > 70 || h.toLowerCase() === current.trim().toLowerCase()) return "";
+  const n = new Set(mainWords(query)).size;
+  if (!n) return "";
+  const need = Math.min(0.6, 3 / n);
+  const now = queryCoverage(current, query);
+  const got = queryCoverage(h, query);
+  if (now >= need || got < need || got <= now) return "";
+  const own = new Set(mainWords(h));
+  const name = mainWords(current);
+  return !name.length || name.some((w) => own.has(w)) ? h : "";
+};
+
 /** Title, description, alt text and (optionally) a new section for one page. */
 export interface WriteTarget {
   query: string;
@@ -1016,16 +1041,21 @@ Keep the SEO title and description if they are already strong for this search; y
   // If the check can't run, nothing changes (the run fails visibly and tries again).
   const titleChanged = Boolean(metaTitle) && metaTitle !== (page.metaTitle ?? "");
   const descChanged = Boolean(metaDescription) && metaDescription !== (page.metaDescription ?? "");
+  // The visible heading: only suggested, never written on its own, and only when it truly carries the search better.
+  let heading = out.intentMatch === false || target.query.startsWith("(no target search") ? "" : headingFix(polish(out.heading ?? ""), page.title, target.query);
+  if (heading && (!sound(heading) || hasAiTell(heading))) heading = "";
   let reviewNote = "";
-  if (out.intentMatch !== false && (titleChanged || descChanged || section)) {
+  if (out.intentMatch !== false && (titleChanged || descChanged || section || heading)) {
     const r = await orOwner(
       reviewImprovement(ai, page, target.query, briefs, {
         metaTitle: titleChanged ? metaTitle : "",
         metaDescription: descChanged ? metaDescription : "",
         contentSectionHtml: section,
+        heading,
       }),
-      { keepTitle: true, keepDescription: true, keepSection: true, dropSectionBlocks: [], sectionReason: "", betterTitle: "", betterDescription: "" },
+      { keepTitle: true, keepDescription: true, keepSection: true, keepHeading: true, dropSectionBlocks: [], sectionReason: "", betterTitle: "", betterDescription: "" },
     );
+    if (heading && !r.keepHeading) heading = "";
     const better = (text: string, max: number) => (text && sound(text) && !hasAiTell(text) ? trimWords(polish(text), max) : "");
     const keepOr = (kept: boolean, mine: string, current: string | null) => (kept ? mine : (current ?? ""));
     metaTitle = better(r.betterTitle, 70) || (titleChanged ? keepOr(r.keepTitle, metaTitle, page.metaTitle) : metaTitle);
@@ -1062,6 +1092,7 @@ Keep the SEO title and description if they are already strong for this search; y
     intentMatch: out.intentMatch !== false,
     missingForIntent: (out.missingForIntent ?? "").trim(),
     reviewNote,
+    heading,
   };
 }
 
@@ -2270,7 +2301,7 @@ async function reviewImprovement(
   query: string,
   /** The real data the writer had: Search Console, page one, search volumes, this site's measured results. */
   briefs: string[],
-  change: { metaTitle: string; metaDescription: string; contentSectionHtml: string }
+  change: { metaTitle: string; metaDescription: string; contentSectionHtml: string; heading?: string }
 ): Promise<SectionReview> {
   const prompt = `You are a senior SEO checking another writer's change to a page before it goes live. Your job is to stop mistakes and make it rank faster.
 
@@ -2288,6 +2319,8 @@ ${plainText(page.body).slice(0, 8000)}
 
 Proposed SEO title: ${change.metaTitle || "(unchanged)"}
 Proposed meta description: ${change.metaDescription || "(unchanged)"}
+Current page heading: ${page.title}
+Proposed page heading: ${change.heading || "(unchanged)"}
 Proposed new section, numbered by block: ${change.contentSectionHtml ? `\n${blocksOf(change.contentSectionHtml, true).map((b, i) => `[${i}] ${b}`).join("\n")}` : "(none)"}
 
 For each proposed part, keep it only if the data supports it: it matches what people searching that want (Search Console and page one above), is at least as good as the current one, reads naturally (no keyword stuffing), and states nothing the page text doesn't support. When unsure, do not keep it.
@@ -2303,18 +2336,20 @@ If you can write a clearly stronger SEO title (under 60 characters) or meta desc
         keepTitle: { type: "boolean" },
         keepDescription: { type: "boolean" },
         keepSection: { type: "boolean" },
+        keepHeading: { type: "boolean" },
         dropSectionBlocks: { type: "array", items: { type: "integer" } },
         sectionReason: { type: "string" },
         betterTitle: { type: "string" },
         betterDescription: { type: "string" },
       },
-      required: ["keepTitle", "keepDescription", "keepSection", "dropSectionBlocks", "sectionReason", "betterTitle", "betterDescription"],
+      required: ["keepTitle", "keepDescription", "keepSection", "keepHeading", "dropSectionBlocks", "sectionReason", "betterTitle", "betterDescription"],
     }
   );
   return {
     keepTitle: out.keepTitle === true,
     keepDescription: out.keepDescription === true,
     keepSection: out.keepSection === true,
+    keepHeading: out.keepHeading === true,
     dropSectionBlocks: (Array.isArray(out.dropSectionBlocks) ? out.dropSectionBlocks : []).map(Number).filter(Number.isInteger),
     sectionReason: String(out.sectionReason ?? "").trim().slice(0, 300),
     betterTitle: (out.betterTitle ?? "").trim(),
@@ -2327,6 +2362,8 @@ export interface SectionReview {
   keepTitle: boolean;
   keepDescription: boolean;
   keepSection: boolean;
+  /** Whether the proposed page heading may be suggested to the owner. */
+  keepHeading?: boolean;
   /** Blocks of the new section to remove (numbered as blocksOf counts them with headings). */
   dropSectionBlocks: number[];
   /** Why blocks were dropped or the section turned down, for the run notes. */

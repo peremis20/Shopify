@@ -7,7 +7,7 @@ import { isPostUrl, sitePages } from "../site-crawl";
 import { addKeywords, createList, getLists } from "../seo-tools";
 import { isJunkKeyword } from "./keyword-guard";
 import { fetchSerp } from "./serp";
-import { faithAllowed, isBig, isLongTail, room, topicWords } from "./site-keywords";
+import { faithAllowed, hasRoom, isBig, isLongTail, room, topicWords } from "./site-keywords";
 
 /**
  * Searches the owner picked with "Rank for this". Each one is matched to the
@@ -88,9 +88,13 @@ async function bestPage(accountId: string, keyword: string): Promise<string | nu
   return best && best.score >= 0.5 ? best.url : null;
 }
 
-function describe(small: number, ours: number | null): string {
-  if (ours !== null) return `You're #${ours} on Google; ${small} smaller sites on page 1`;
-  return small >= 3 ? `${small} smaller sites on page 1, so there's room` : "Page 1 is mostly big, well known sites, so this one is hard";
+function describe(r: { small: number; beatable: number | null; ours: number | null }): string {
+  if (r.beatable !== null) {
+    if (r.ours !== null) return `You're #${r.ours} on Google; ${r.beatable} sites on page 1 are no stronger than yours`;
+    return r.beatable >= 3 ? `${r.beatable} sites on page 1 are no stronger than yours, so there's room` : "Page 1 is mostly sites stronger than yours, so this one is hard for now";
+  }
+  if (r.ours !== null) return `You're #${r.ours} on Google; ${r.small} smaller sites on page 1`;
+  return r.small >= 3 ? `${r.small} smaller sites on page 1, so there's room` : "Page 1 is mostly big, well known sites, so this one is hard";
 }
 
 export async function addTarget(
@@ -116,8 +120,8 @@ export async function addTarget(
     const scores = (await authorityReady()) ? await authorityOf(top.map((o) => o.domain)).catch(() => new Map<string, number>()) : new Map<string, number>();
     pageOne = top.map((o) => ({ position: o.position, domain: o.domain, authority: scores.get(o.domain.replace(/^www\./, "")) ?? null }));
     const r = await room(serp.organic, opts.ourDomain);
-    winnable = r.ours !== null || r.small >= 3;
-    why = describe(r.small, r.ours);
+    winnable = hasRoom(r);
+    why = describe(r);
     difficulty = (await keywordDifficulty(k, opts.serperKey, opts.ourDomain).catch(() => null))?.score;
     // A big publisher at #1 to #3 with no small sites at all: say so plainly.
     if (!winnable && serp.organic.slice(0, 3).every((o) => isBig(o.domain))) why = `${why} (${serp.organic[0]?.domain ?? ""} is #1)`;
@@ -146,7 +150,7 @@ export async function addTarget(
         const s = await fetchSerp(opts.serperKey, i.keyword).catch(nullUnlessLimit);
         if (!s) continue;
         const rr = await room(s.organic, opts.ourDomain);
-        if (rr.ours !== null || rr.small >= 3) easier.push({ keyword: i.keyword.toLowerCase(), monthlySearches: i.avgMonthlySearches ?? 0, why: describe(rr.small, rr.ours) });
+        if (hasRoom(rr)) easier.push({ keyword: i.keyword.toLowerCase(), monthlySearches: i.avgMonthlySearches ?? 0, why: describe(rr) });
         if (easier.length >= 4) break;
       }
     }
