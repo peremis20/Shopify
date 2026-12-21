@@ -417,15 +417,25 @@ export async function accountsDueForWeeklyReport(limit: number): Promise<string[
   return rows.map((r) => String(r.account_id));
 }
 
+/**
+ * The work's result, or undefined once ms pass (calling onTimeout then). The timer is cleared as soon as the work
+ * settles, so a finished job never reports itself as late.
+ */
+export function orTimeout<T>(work: Promise<T>, ms: number, onTimeout?: () => void): Promise<T | undefined> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<undefined>((resolve) => {
+    timer = setTimeout(() => (onTimeout?.(), resolve(undefined)), ms);
+  });
+  return Promise.race([work, late]).finally(() => clearTimeout(timer));
+}
+
 export async function sendWeeklyReport(accountId: string): Promise<boolean> {
   const to = await ownerEmail(accountId);
   // Marked either way, so a site without email (or an email outage) waits a week instead of retrying every hour.
   // The plain text is always sent; the visual version rides along when it can be built, and never holds the email up.
   const html = to
-    ? await Promise.race([
-        weeklyReportEmailHtml(accountId),
-        new Promise<undefined>((resolve) => setTimeout(() => (console.error("weekly report html took too long; sent as text"), resolve(undefined)), 25_000)),
-      ]).catch((e) => (console.error(`weekly report html failed: ${(e as Error).message}`), undefined))
+    ? await orTimeout(weeklyReportEmailHtml(accountId), 25_000, () => console.error("weekly report html took too long; sent as text"))
+        .catch((e) => (console.error(`weekly report html failed: ${(e as Error).message}`), undefined))
     : undefined;
   const ok = to ? await sendEmail(to, "Your DashPatrol week", await weeklyReportText(accountId), html) : false;
   await sql`
