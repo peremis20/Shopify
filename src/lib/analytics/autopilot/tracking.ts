@@ -45,7 +45,7 @@ const isOurs = (domain: string, ourDomain: string) => domain === ourDomain || do
  */
 const isKeyword = (q: string) => q.split(/\s+/).length <= 6 && !/[?.!,]$/.test(q.trim()) && !/^(help me|can you|tell me|show me|i need|i want)\b/i.test(q);
 /** Picked by the app (not the owner): also has to pass the keyword guardrail. */
-const isGoodPick = (q: string) => isKeyword(q) && !isJunkKeyword(q);
+const isGoodPick = (q: string, faith = false) => isKeyword(q) && !isJunkKeyword(q, { faith });
 
 /**
  * App picks worth a daily check: specific searches with room on page one. Broad
@@ -82,8 +82,10 @@ async function queriesToTrack(accountId: string, conn: Connection, ourDomain: st
     { startDate: toIso(new Date(end.getTime() - 27 * DAY)), endDate: toIso(end), dimensions: ["query"], rowLimit: 500 }
   ).catch(() => ({ rows: [] }));
   const brand = ourDomain.split(".")[0];
+  const faith = await faithAllowed(accountId).catch(() => false);
+  // Down to position 30 (what the daily check covers): pages two and three are where a young site's next wins are.
   const searches = (body.rows ?? [])
-    .filter((r) => r.position <= 20 && r.impressions >= 5 && isGoodPick(r.keys[0]) && !(brand && r.keys[0].includes(brand)))
+    .filter((r) => r.position <= 30 && r.impressions >= 5 && isGoodPick(r.keys[0], faith) && !(brand && r.keys[0].includes(brand)))
     .sort((a, b) => b.clicks - a.clicks || b.impressions - a.impressions)
     .map((r) => r.keys[0]);
   // Search Console new or thin: the Keyword Planner picks fill the rest, taking turns like above.

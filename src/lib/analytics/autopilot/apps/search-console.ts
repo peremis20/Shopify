@@ -1,6 +1,8 @@
 import { findOpportunities } from "../../seo-tools";
 import type { Opportunity } from "../../seo-types";
 import { topPositionSignals } from "../signals";
+import { isJunkKeyword } from "../keyword-guard";
+import { faithAllowed } from "../site-keywords";
 import { keyOf, type Candidate, type RankingApp } from "./types";
 
 /**
@@ -15,10 +17,14 @@ export const searchConsole: RankingApp = {
   ready: (hub) => Boolean(hub.conn.gscSiteUrl),
 
   async candidates(hub) {
-    const [climb, signals] = await Promise.all([
+    const [climbAll, signals, faith] = await Promise.all([
       findOpportunities(hub.conn, "28d"),
       topPositionSignals(hub.conn).catch(() => ({ slipping: [], nearTop: [] })),
+      faithAllowed(hub.accountId).catch(() => false),
     ]);
+    // New work only goes to real searches: a site's own page names, logins and off topic ones are skipped (a slipping page is still defended).
+    const climb = climbAll.filter((o) => !isJunkKeyword(o.query, { faith }));
+    signals.nearTop = signals.nearTop.filter((o) => !isJunkKeyword(o.query, { faith }));
     const all: Opportunity[] = [...signals.slipping, ...signals.nearTop, ...climb];
     hub.shared.set("search-console.rows", all);
 

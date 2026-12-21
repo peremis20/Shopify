@@ -4,7 +4,7 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { backedByFacts, polish, safeEmailText } from "../src/lib/analytics/autopilot/writer";
+import { backedByFacts, polish, safeEmailText, titleFits } from "../src/lib/analytics/autopilot/writer";
 import { measuredWorse } from "../src/lib/analytics/autopilot/engine";
 import { earlyBucket } from "../src/lib/analytics/autopilot/results";
 import { keepBestFresh, pickForDrafts } from "../src/lib/analytics/autopilot/backlinks";
@@ -410,7 +410,7 @@ test("errors: database and system details never reach the browser", () => {
 
 // ---------- guardrail review fixes ----------
 import { blocksOf, dropBlocks, numbersKnown, onlyKnownNumbers, reviewerOf, NO_SECOND_AI } from "../src/lib/analytics/autopilot/writer";
-import { junkReason } from "../src/lib/analytics/autopilot/keyword-guard";
+import { junkReason, queryCoverage } from "../src/lib/analytics/autopilot/keyword-guard";
 
 test("headings: a failing heading is checked and takes its section with it", () => {
   const html = "<h2>Cures cancer fast</h2><p>Bad part.</p><h3>Inner</h3><p>Also gone.</p><h2>Good</h2><p>Kept.</p>";
@@ -531,4 +531,31 @@ test("page change review: a new section loses only the blocks the reviewer drops
   assert.ok(!kept.includes("Only under extra."), "a dropped heading takes its section with it");
   assert.equal(reviewedSection(section, { keepSection: true, dropSectionBlocks: [1, 2, 3, 4] }), "", "headings alone are not a section");
   assert.equal(reviewedSection("", { keepSection: true, dropSectionBlocks: [] }), "");
+});
+
+test("search targets: a site's own pages and wording are not searches to rank for", () => {
+  for (const k of ["contact us", "privacy policy", "about us page", "how we make every article", "we're here to help podcast", "our story"])
+    assert.equal(junkReason(k), "a site's own page, not a search");
+  assert.equal(junkReason("how we got the bible", { faith: true }), null);
+  assert.equal(junkReason("weight loss shots"), null);
+});
+
+test("SEO titles: a new title has to carry the search's main words", () => {
+  assert.equal(queryCoverage("Semaglutide Shots Guide | Brand", "semaglutide shot"), 1);
+  assert.equal(titleFits("Our Best Seller | Brand", "Semaglutide | Brand", "semaglutide shots"), false);
+  assert.equal(titleFits("Semaglutide Shots: What to Expect | Brand", "Home | Brand", "semaglutide shots"), true);
+  assert.equal(titleFits("", "x", "y"), true);
+});
+
+test("search targets: real searches that start like page names stay", () => {
+  for (const k of ["us passport photo size", "about us presidents", "we the people meaning", "our story children's book"]) assert.equal(junkReason(k), null, k);
+  assert.equal(junkReason("our father prayer", { faith: true }), null);
+});
+
+test("SEO titles: plurals and long searches are judged fairly", () => {
+  assert.equal(titleFits("Best Dog Toy for Chewers | Brand", "Home", "dog toys"), true);
+  assert.equal(titleFits("Gift Box Ideas", "", "gift boxes"), true);
+  assert.equal(titleFits("Headache Relief Tips", "", "headaches relief"), true);
+  assert.equal(titleFits("Virus Guide", "", "viruses"), true);
+  assert.equal(titleFits("How Long Semaglutide Takes to Start", "Home", "how long does it take for semaglutide to work"), true);
 });

@@ -5,6 +5,7 @@ import { report } from "./status";
 import Anthropic from "@anthropic-ai/sdk";
 import { isRisky } from "./claims";
 import { trimWords } from "./guards";
+import { mainWords, queryCoverage } from "./keyword-guard";
 import type { AiProvider } from "./settings";
 import type { StoreResource } from "./shopify";
 
@@ -160,8 +161,15 @@ export interface PageImprovement {
 const IMPROVEMENT_SCHEMA = {
   type: "object",
   properties: {
-    metaTitle: { type: "string", description: "SEO title, 60 characters or fewer, ending with the brand name after ' | ' when it fits." },
-    metaDescription: { type: "string", description: "Meta description, 120 to 155 characters, with a reason to click." },
+    metaTitle: {
+      type: "string",
+      description:
+        "SEO title, 60 characters or fewer. Starts with the target search phrase, or its closest natural wording, so every main word of the search is in it. Says what the page gives (a guide, a list, the product) the way page one shows searchers want. Ends with ' | ' and the brand name only if that still fits in 60 characters.",
+    },
+    metaDescription: {
+      type: "string",
+      description: "Meta description, 120 to 155 characters. Uses the search phrase naturally in the first sentence, answers what the searcher wants, and gives a plain reason to click.",
+    },
     contentSectionHtml: {
       type: "string",
       description:
@@ -921,6 +929,16 @@ async function askJson<T>(ai: AiProvider, prompt: string, schema: Record<string,
   throw new Error(`${errors.join(" ")} The next run will try again.`);
 }
 
+/** A changed SEO title is only worth writing when it carries most of the search's main words and no fewer than the current one. */
+export const titleFits = (title: string, current: string, query: string) => {
+  if (!title) return true;
+  const n = new Set(mainWords(query)).size || 1;
+  // Long question searches can't fit every word in 60 characters: three main words is enough.
+  const need = Math.min(0.6, 3 / n);
+  const got = queryCoverage(title, query);
+  return got >= need && got >= Math.min(queryCoverage(current, query), need);
+};
+
 /** Title, description, alt text and (optionally) a new section for one page. */
 export interface WriteTarget {
   query: string;
@@ -1027,6 +1045,11 @@ Keep the SEO title and description if they are already strong for this search; y
     if (turnedDown.length) notes.push(`The reviewing AI turned down the ${turnedDown.join(", ")}, so ${turnedDown.length === 1 ? "it was" : "they were"} left out.`);
     if (section && section !== before) notes.push("The reviewing AI kept the new section but removed some of its lines.");
     if (notes.length) reviewNote = `${notes.join(" ")}${before && section !== before ? why : ""}`;
+  }
+  // A new title has to carry the search's main words at least as well as the current one, or the current one stays.
+  if (metaTitle !== (page.metaTitle ?? "") && !titleFits(metaTitle, page.metaTitle ?? page.title, target.query)) {
+    metaTitle = page.metaTitle ?? "";
+    reviewNote = [reviewNote, `The new SEO title carried fewer of the words people search ("${target.query}") than needed, so the current one stays.`].filter(Boolean).join(" ");
   }
   return {
     metaTitle,
