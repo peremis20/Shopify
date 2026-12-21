@@ -30,11 +30,17 @@ export function salesGapNote(
   gaRevenue: number,
   shopRevenue: number | null | undefined,
   currencies: { ga?: string | null; shop?: string | null } = {},
+  offsite?: { revenue: number; channels: string[] } | null,
 ): string | null {
   if (shopRevenue == null || shopRevenue <= 0 || gaRevenue <= 0) return null;
   if (currencies.ga && currencies.shop && currencies.ga.toUpperCase() !== currencies.shop.toUpperCase()) return null;
   const gap = Math.abs(shopRevenue - gaRevenue);
   if (gap <= 1 || gap / Math.max(shopRevenue, gaRevenue) <= 0.05) return null;
+  if (shopRevenue > gaRevenue && offsite && offsite.revenue > 0 && offsite.channels.length) {
+    const amount = `${Math.round(offsite.revenue).toLocaleString("en-US")}${currencies.shop ? ` ${currencies.shop.toUpperCase()}` : ""}`;
+    const names = offsite.channels.length === 1 ? offsite.channels[0] : `${offsite.channels.slice(0, -1).join(", ")} and ${offsite.channels.at(-1)}`;
+    return `Google Analytics shows less in sales than Shopify for the same days. ${amount} of Shopify's sales came from ${names}, which Analytics can't see, and Shopify also counts tax and shipping. Go by Shopify's number.`;
+  }
   return shopRevenue > gaRevenue
     ? "Google Analytics shows less in sales than Shopify this week. Shopify counts every order from every sales channel, with tax and shipping, while Analytics only counts purchases its tag saw on your site. Go by Shopify's number."
     : "Google Analytics shows more in sales than Shopify this week. That can come from test orders, a purchase tag that fires twice, or refunds Analytics doesn't know about. Go by Shopify's number.";

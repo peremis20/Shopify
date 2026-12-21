@@ -27,6 +27,9 @@ export interface ShopifySales {
   analyticsWeekRevenue?: number;
   /** The last day `analyticsWeekRevenue` covers, and the shop's time zone it was counted in. */
   analyticsWeekTo?: string;
+  /** Of `analyticsWeekRevenue`, the sales from channels outside the website (TikTok Shop, in person, the Shop app...),
+   * which Google Analytics never sees, and those channels' names. */
+  analyticsWeekOffsite?: { revenue: number; channels: string[] };
   timezone?: string | null;
   /** The pages Google search buyers landed on, most orders first. */
   pages: { path: string; orders: number; revenue: number }[];
@@ -98,6 +101,7 @@ const KNOWN: [RegExp, string][] = [
   [/(^|\.)klaviyo\.com$|^(klaviyo|shopify_email|email|newsletter)$/i, "Email"],
 ];
 const CHANNELS: Record<string, string> = { tiktok: "TikTok Shop", pos: "In person", shopify_draft_order: "Draft orders", web: "Direct or unknown", iphone: "Shop app", android: "Shop app" };
+const OFFSITE = new Set(["tiktok", "pos", "iphone", "android"]);
 /** Plain text for a name we don't know: no dashes, no underscores. */
 const clean = (x: string) => x.replace(/[_]+/g, " ").replace(/\s*[-–—]+\s*/g, " ").replace(/\s+/g, " ").trim();
 
@@ -121,6 +125,14 @@ export function orderSource(sourceName: string | null, j: { firstVisit: Visit | 
   if (!ch) return "Direct or unknown";
   if (/^\d+$/.test(ch)) return "Other app";
   return CHANNELS[ch] ?? clean(ch).replace(/^./, (c) => c.toUpperCase());
+}
+
+/** The plain name of a sales channel outside the website (one Google Analytics can't see), or null for the online store. Pure. */
+export function offsiteChannel(sourceName: string | null): string | null {
+  // Only channels known to sell outside the website. Draft orders, app ids and unknown names can be paid through the
+  // online checkout (invoices, headless storefronts), which Analytics may see, so they are never blamed for a gap.
+  const ch = (sourceName ?? "").trim().toLowerCase();
+  return OFFSITE.has(ch) ? CHANNELS[ch] : null;
 }
 
 /** A day as YYYY-MM-DD in the given time zone (UTC when unknown or invalid). */
@@ -195,7 +207,15 @@ export async function shopifySales(store: StoreAccess, days = 28): Promise<Shopi
       if ((Number(o.totalPriceSet.shopMoney.amount) || 0) === 0) out.free = (out.free ?? 0) + 1;
       else if (o.sourceName === "web" && /^(?:PAID|PARTIALLY_PAID|PARTIALLY_REFUNDED)$/.test(o.displayFinancialStatus ?? ""))
         out.paidOnline = (out.paidOnline ?? 0) + 1;
-      if (inAnalyticsWeek(o.createdAt, now, out.timezone)) out.analyticsWeekRevenue = (out.analyticsWeekRevenue ?? 0) + amount;
+      if (inAnalyticsWeek(o.createdAt, now, out.timezone)) {
+        out.analyticsWeekRevenue = (out.analyticsWeekRevenue ?? 0) + amount;
+        const channel = offsiteChannel(o.sourceName);
+        if (channel && amount > 0) {
+          const off = (out.analyticsWeekOffsite ??= { revenue: 0, channels: [] });
+          off.revenue += amount;
+          if (!off.channels.includes(channel)) off.channels.push(channel);
+        }
+      }
       const age = now - Date.parse(o.createdAt);
       const bucket = age < 7 * 864e5 ? out.week : age < 14 * 864e5 ? out.weekBefore : null;
       if (bucket) {

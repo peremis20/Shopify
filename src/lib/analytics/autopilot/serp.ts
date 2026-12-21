@@ -129,7 +129,7 @@ export async function fetchSerpDeep(apiKey: string, query: string): Promise<Omit
   if (row?.data) return JSON.parse(row.data);
   // More than 10 results costs the search results API two credits, so it counts as two searches.
   // (A query fetchSerp already bought today is bought again here at depth; the rank check runs early, so this is rare.)
-  await spend("search", 2);
+  await spend("search", 2, { measure: true });
   const res = await fetch("https://google.serper.dev/search", {
     method: "POST",
     headers: { "X-API-KEY": apiKey, "Content-Type": "application/json" },

@@ -94,26 +94,48 @@ export async function siteVerified(accountId: string): Promise<boolean> {
 /** A month's AI and Google lookups for a site not yet proven to be the account's: enough to show what the app does. */
 export const TRIAL_LIMITS: Record<Spend, number> = { ai: 40, search: 40 };
 
-/** Counts a paid request (n units, 1 by default) for the current site, and refuses it once the site's monthly limit is used up. */
-export async function spend(kind: Spend, n = 1): Promise<void> {
+/**
+ * Daily rank checks are how every change is measured, so the Google results limit keeps room for them: about 30
+ * results a day (15 searches, 2 each) for the rest of the month, at most 40% of the limit. Other agents stop at the
+ * limit minus that room; the rank tracker may use all of it. Without this, busy agents used the month up and rankings
+ * went unchecked until the next month.
+ */
+export const MEASURE_PER_DAY = 30;
+export function measureReserve(limit: number, now = new Date()): number {
+  const daysInMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0)).getUTCDate();
+  const daysLeft = daysInMonth - now.getUTCDate() + 1;
+  return Math.min(daysLeft * MEASURE_PER_DAY, Math.floor(limit * 0.4));
+}
+/** How much of the month's limit a request may use: all of it for measurement, the rest less the measurement room. */
+export const allowedUse = (limit: number, reserve: number, measure: boolean): number => (measure ? limit : limit - reserve);
+
+/**
+ * Counts a paid request (n units, 1 by default) for the current site, and refuses it once the site's monthly limit is
+ * used up. `measure` marks the daily rank check, which may use the room the other agents leave for it.
+ */
+export async function spend(kind: Spend, n = 1, opts: { measure?: boolean } = {}): Promise<void> {
   const accountId = currentSite();
   if (!accountId) return;
   await ensureSchema();
   const verified = await siteVerified(accountId);
   const limit = verified ? (await monthlyLimits())[kind] : TRIAL_LIMITS[kind];
+  const reserve = verified && kind === "search" ? measureReserve(limit) : 0;
+  const allowed = allowedUse(limit, reserve, Boolean(opts.measure));
   const [row] = await sql`
     INSERT INTO insights_usage (account_id, month, ai, search) VALUES (${accountId}, ${month()}, ${kind === "ai" ? n : 0}, ${kind === "search" ? n : 0})
     ON CONFLICT (account_id, month) DO UPDATE SET ai = insights_usage.ai + EXCLUDED.ai, search = insights_usage.search + EXCLUDED.search
     RETURNING ai, search`;
   const used = Number(kind === "ai" ? row.ai : row.search);
-  if (used > limit) {
+  if (used > allowed) {
     // Refused requests aren't spent, so they don't count.
     await sql`UPDATE insights_usage SET ai = ai - ${kind === "ai" ? n : 0}, search = search - ${kind === "search" ? n : 0}
       WHERE account_id = ${accountId} AND month = ${month()}`.catch(() => undefined);
     throw new SpendingLimitReached(
-      verified
-        ? `This site used its ${kind === "ai" ? "AI" : "Google results"} limit for the month (${limit}). That part pauses until next month.`
-        : "This site's free trial is used up. Connect your store, or Search Console for this site, to show it's yours and the agents carry on in full.",
+      !verified
+        ? "This site's free trial is used up. Connect your store, or Search Console for this site, to show it's yours and the agents carry on in full."
+        : allowed < limit
+          ? `This site used its Google results limit for the month (${allowed} of ${limit}; the rest is kept for daily rank checks). That part pauses until next month.`
+          : `This site used its ${kind === "ai" ? "AI" : "Google results"} limit for the month (${limit}). That part pauses until next month.`,
     );
   }
 }

@@ -11,7 +11,7 @@ import { hasScope } from "../google-auth";
 import { siteWatchProblems } from "./site-watch";
 import { rankingTurbulence } from "./google-updates";
 import { trafficCheck } from "./guards";
-import { usageThisMonth } from "./usage";
+import { siteVerified, TRIAL_LIMITS, usageThisMonth } from "./usage";
 import { readAudit } from "./site-audit";
 import { appCheck } from "./app-check";
 import { articleImageProblems, reportFor } from "./article-images";
@@ -234,7 +234,7 @@ export const PART_FIX: Record<Part, { name: string; fix: (detail: string) => str
           : /monthly AI limit/i.test(d ?? "")
             ? "The site used its AI limit for the month. Raise the limit in Platform keys or wait for next month; last week's moves stay."
             : /orders can't be read|reconnect Shopify/i.test(d ?? "")
-              ? "Reconnect Shopify from Connections and allow orders, so paid orders count in the conversion rate. Only the owner can do this."
+              ? "Reconnect Shopify from Connected Apps and allow orders, so paid orders count in the conversion rate. Only the owner can do this."
             : /Analytics/i.test(d ?? "")
               ? "Google Analytics couldn't be read. It tries again next week; if it keeps failing, reconnect Google."
               : /recorded or taken off/i.test(d ?? "")
@@ -289,7 +289,7 @@ export const PART_FIX: Record<Part, { name: string; fix: (detail: string) => str
     name: "The Leads keeper (form requests saved in Shopify Customers)",
     fix: (d) =>
       /customer access/i.test(d ?? "")
-        ? "Allow DashPatrol to work with customers in Shopify: approve the app's updated permissions when Shopify asks, or reconnect Shopify from Connections. Only the owner can do this."
+        ? "Allow DashPatrol to work with customers in Shopify: approve the app's updated permissions when Shopify asks, or reconnect Shopify from Connected Apps. Only the owner can do this."
         : "It tries again by itself within the hour.",
     workaround: "Every request is kept on the Leads card in DashPatrol meanwhile.",
   },
@@ -297,7 +297,7 @@ export const PART_FIX: Record<Part, { name: string; fix: (detail: string) => str
     name: "Blog post images (product photos for posts without one)",
     fix: (d) =>
       /access|scope|permission|reconnect/i.test(d ?? "")
-        ? "Reconnect Shopify from Connections so the app can read your products and update blog posts."
+        ? "Reconnect Shopify from Connected Apps so the app can read your products and update blog posts."
         : "It tries again by itself within the hour.",
     workaround: "Posts without an image keep showing an empty box on the blog until it works again.",
   },
@@ -367,6 +367,8 @@ export async function inspect(accountId: string, conn: Connection | null, opts: 
       });
       continue;
     }
+    // A store's missing customer permission belongs to that one site (checked below), not to every site.
+    if (part === "leads" && /customer access/i.test(st.detail ?? "")) continue;
     const p = PART_FIX[part];
     problems.push({
       id: `service:${part}`,
@@ -378,6 +380,19 @@ export async function inspect(accountId: string, conn: Connection | null, opts: 
     });
   }
 
+  // This site's leads waiting because its Shopify store hasn't given DashPatrol customer access.
+  const [access] = await sql`SELECT count(*)::int AS n FROM insights_leads WHERE account_id = ${accountId} AND sync_state = 'access'`.catch(
+    (e) => (console.error(`inspector: leads access check failed for ${accountId}: ${(e as Error).message}`), [{ n: 0 }]),
+  );
+  if (Number(access?.n) > 0) {
+    problems.push({
+      id: "leads:access",
+      text: `${access.n} form request${Number(access.n) === 1 ? " is" : "s are"} waiting to be saved in Shopify Customers.`,
+      fix: PART_FIX.leads.fix("customer access"),
+      who: "owner",
+    });
+  }
+
   const [auto, platform] = await Promise.all([readAccountAutopilot(accountId), readPlatformSettings()]);
 
   // 2. Daily rank checks gone stale: tell the rank tracker to run now.
@@ -385,12 +400,23 @@ export async function inspect(accountId: string, conn: Connection | null, opts: 
     const [row] = await sql`SELECT max(checked_on) AS last FROM insights_rank_daily WHERE account_id = ${accountId}`;
     const last = row?.last ? Date.parse(String(row.last)) : null;
     if (last !== null && Date.now() - last > 2 * 24 * HOUR) {
-      const checked = opts.repair ? await trackRanks(accountId, conn, platform.serperKey, opts.ourDomain).catch(() => 0) : 0;
+      // The month's Google results limit used up is a cause only the platform owner (or the new month) fixes: say so
+      // plainly instead of promising a rerun that the limit would refuse.
+      // The limit this site is held to (the small trial one until it is verified), and room for one check (2 searches).
+      const [spent, verified] = await Promise.all([usageThisMonth(accountId).catch(() => null), siteVerified(accountId).catch(() => true)]);
+      const limitHit = spent !== null && spent.search + 2 > (verified ? spent.limits.search : TRIAL_LIMITS.search);
+      const checked = opts.repair && !limitHit ? await trackRanks(accountId, conn, platform.serperKey, opts.ourDomain).catch(() => 0) : 0;
       problems.push({
         id: "ranks:stale",
-        text: `Rankings hadn't been checked since ${new Date(last).toLocaleDateString()}.`,
-        fix: checked ? `The rank tracker was told to run again and checked ${checked} searches.` : "The rank tracker will be asked to run again on the next hourly check.",
-        who: checked ? "repaired" : "watching",
+        text: `Rankings hadn't been checked since ${new Date(last).toLocaleDateString()}${limitHit ? ", because the site used its Google results limit for the month" : ""}.`,
+        fix: limitHit
+          ? verified
+            ? "Rank checks start again next month, when room is now kept for them. Raising the search limit in Platform keys restarts them sooner."
+            : "This site is still on the small trial. Connect its Shopify store or its Search Console property in Connected Apps so the full limit applies."
+          : checked
+            ? `The rank tracker was told to run again and checked ${checked} searches.`
+            : "The rank tracker will be asked to run again on the next hourly check.",
+        who: limitHit ? "owner" : checked ? "repaired" : "watching",
         platform: true,
       });
     }

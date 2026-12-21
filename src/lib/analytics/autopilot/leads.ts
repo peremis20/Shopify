@@ -207,7 +207,8 @@ export async function syncLeads(accountId: string, store: StoreAccess | null, ma
         const waiting = rows.slice(i).map((x) => String(x.id)).join(",");
         await sql`UPDATE insights_leads SET sync_state = 'access', sync_note = 'Shopify needs customer access for DashPatrol.', attempts = attempts - 1
           WHERE id = ANY(string_to_array(${waiting}, ',')::bigint[])`;
-        await report("leads", false, "Shopify needs customer access for DashPatrol before leads can be saved there");
+        // One store's permission, not a broken service: the status board is shared by every site, so this stays off
+        // it. The Inspector shows it to this site's owner alone, from the rows waiting in 'access'.
         return `${saved} lead(s) saved in Shopify; waiting for customer access`;
       }
       const note = String((e as Error)?.message ?? e).slice(0, 300);

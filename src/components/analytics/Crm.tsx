@@ -1105,7 +1105,7 @@ function Orders({ orders }: { orders: ContactOrders | "access" | "failed" | null
   if (orders === "access" || orders === "failed")
     return (
       <p className="mt-4 text-xs text-dash-muted">
-        {orders === "access" ? "Store orders can't be read yet: reconnect Shopify from Connections and allow orders." : "Store orders couldn't be read just now. Open the contact again later."}
+        {orders === "access" ? "Store orders can't be read yet: reconnect Shopify from Connected Apps and allow orders." : "Store orders couldn't be read just now. Open the contact again later."}
       </p>
     );
   return (

@@ -67,7 +67,7 @@ export function WeeklyReport({ auto = false }: { auto?: boolean }) {
       : data.shopify === "error"
         ? "Shopify couldn't be read. Left out, not guessed."
         : "Connect a Shopify store to count orders.";
-  const gapNote = salesGapNote(sales, shop?.analyticsWeekRevenue, { ga: data.gaCurrency, shop: shop?.currency });
+  const gapNote = salesGapNote(sales, shop?.analyticsWeekRevenue, { ga: data.gaCurrency, shop: shop?.currency }, shop?.analyticsWeekOffsite);
   const goal = Number(data.visitors?.goal) > 0 ? Number(data.visitors?.goal) : GOAL;
   const bl = data.backlinks && typeof data.backlinks === "object" ? data.backlinks : null;
 
@@ -83,7 +83,10 @@ export function WeeklyReport({ auto = false }: { auto?: boolean }) {
         <Stat label="Visits this week" value={traffic.length ? n(visits) : "None"} sub="all channels" />
         <Stat label="From Google this week" value={google ? n(google.now.sessions) : "None"} change={google ? [google.now.sessions, google.before.sessions] : undefined} />
         <Stat label="Leads and sales" value={data.totals ? n(leads) : "None"} sub={
-            shop?.week && shop.week.revenue > 0
+            // The same days Google Analytics counts, so this number and the note below compare like with like.
+            shop?.analyticsWeekRevenue && shop.analyticsWeekRevenue > 0
+              ? `${n(shop.analyticsWeekRevenue)}${shop.currency ? ` ${shop.currency}` : ""} in store sales, last 7 full days (Shopify)`
+              : shop?.week && shop.week.revenue > 0
               ? `${n(shop.week.revenue)}${shop.currency ? ` ${shop.currency}` : ""} in store sales this week (Shopify)`
               : sales > 0
               ? `${n(sales)} in sales`

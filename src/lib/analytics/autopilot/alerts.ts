@@ -168,7 +168,7 @@ export async function weeklyReportText(accountId: string): Promise<string> {
         : `Sales from Shopify, last 7 days: ${value} from ${plural(paid, "paid order")}` + (w.free ? `, plus ${plural(w.free, "free sample")}` : "") + "."
     );
     const gaSales = results ? results.channels.reduce((t, c) => t + c.now.revenue, 0) : 0;
-    const gap = salesGapNote(gaSales, shop.analyticsWeekRevenue, { ga: results?.currency, shop: shop.currency });
+    const gap = salesGapNote(gaSales, shop.analyticsWeekRevenue, { ga: results?.currency, shop: shop.currency }, shop.analyticsWeekOffsite);
     if (gap) lines.push(gap);
     if (shop.sources?.length) lines.push(`Where orders came from, last ${shop.days ?? 28} days (all orders, samples included${shop.capped ? ", the latest 1,000 only" : ""}): ${shop.sources.slice(0, 6).map((x) => `${x.name} ${x.orders}`).join(", ")}.`);
   }
@@ -267,7 +267,7 @@ export interface WeeklyReportData {
   /** The team board: what waits on the owner and what the agents did and found this week. */
   team?: { needs: string[]; did: string[] };
   /** Sales straight from Shopify (last 28 days), or "access" when the app may not read orders yet. */
-  shopify: { days?: number; week?: { orders: number; revenue: number; free: number }; weekBefore?: { orders: number; revenue: number; free: number }; orders: number; revenue: number; currency: string | null; fromGoogle: number; fromGoogleRevenue: number; capped?: boolean; pages: { path: string; orders: number }[]; sources?: { name: string; orders: number }[]; analyticsWeekRevenue?: number } | "access" | "error" | null;
+  shopify: { days?: number; week?: { orders: number; revenue: number; free: number }; weekBefore?: { orders: number; revenue: number; free: number }; orders: number; revenue: number; currency: string | null; fromGoogle: number; fromGoogleRevenue: number; capped?: boolean; pages: { path: string; orders: number }[]; sources?: { name: string; orders: number }[]; analyticsWeekRevenue?: number; analyticsWeekOffsite?: { revenue: number; channels: string[] } } | "access" | "error" | null;
 }
 
 /**
