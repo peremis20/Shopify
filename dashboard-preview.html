@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Peremis Weekly Scoreboard (preview)</title>
+<link rel="icon" href="https://cdn.shopify.com/s/files/1/0505/8822/1614/files/peremis_favicon_purple_transparent.png?v=1783218750">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700;12..96,800&family=Hanken+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f4efe5;--surface:#fff;--text:#211a33;--dim:#6f6880;--border:#e6dfcc;--accent:#3d2a6b;--on-accent:#fff;--radius:18px;
+  --board:#2a1b4a;--board-2:#3d2a6b;--board-line:#52407e;--board-text:#f4efe5;--board-dim:#c9bfe0;
+  --gold:#ecb52b;--gold-off:#453468;--gold-ink:#8f6b12;--good:#2f8f5b;--good-bright:#5cd6a0;--bad:#b3261e;--bad-bright:#ff9d8a;
+  --display:"Bricolage Grotesque","Hanken Grotesk",system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root{--bg:#17102a;--surface:#241842;--text:#f4efe5;--dim:#a99fc4;--border:#453468;--accent:#ecb52b;--on-accent:#2a1b4a;--gold-ink:#ecb52b;--good:#5cd6a0;--bad:#ff9d8a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/24px "Hanken Grotesk",system-ui,sans-serif}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0;padding:0}
+button,input:not([type=checkbox]){min-height:2.25rem}
+input[type=number]{appearance:textfield;-moz-appearance:textfield}
+input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.d{font-family:var(--display)}
+.dim{color:var(--dim)}
+main{max-width:72rem;margin:0 auto;padding:12px 16px 40px}
+@media(min-width:640px){main{padding-left:24px;padding-right:24px}}
+.card{border-radius:var(--radius);background:var(--surface);padding:20px}
+.h2{font-family:var(--display);font-size:24px;line-height:32px;font-weight:700;letter-spacing:-.025em;margin:0}
+.grid5{display:grid;gap:16px;align-items:start}
+@media(min-width:1024px){.grid5{grid-template-columns:repeat(5,1fr)}.c3{grid-column:span 3}.c2{grid-column:span 2}}
+.pill{border-radius:999px}
+/* week picker */
+.picker{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0}
+.circ{display:flex;height:40px;width:40px;align-items:center;justify-content:center;border-radius:999px;border:1px solid var(--border);background:var(--surface);font-size:18px;font-weight:700}
+.circ:disabled{opacity:.3;cursor:default}
+/* board */
+.board{border-radius:var(--radius);background:var(--board);color:var(--board-text);padding:20px;box-shadow:0 10px 15px -3px rgba(0,0,0,.1),0 4px 6px -4px rgba(0,0,0,.1)}
+@media(min-width:640px){.board{padding:24px}}
+.bfield{border:1px solid var(--board-line);background:var(--board-2)}
+.big{font-family:var(--display);font-size:7rem;line-height:1;font-weight:800;letter-spacing:-.025em;color:var(--gold);text-shadow:0 0 28px rgba(236,181,43,.35)}
+@media(min-width:640px){.big{font-size:8.5rem}}
+.step{height:48px;width:48px;flex-shrink:0;border-radius:12px;font-family:var(--display);font-size:30px;font-weight:600;line-height:1;color:var(--board-text)}
+.seg{height:12px;flex:1;border-radius:2px}
+.tile-btn{height:44px;width:36px;flex-shrink:0;border-radius:8px;font-family:var(--display);font-size:24px;font-weight:600;line-height:1;color:var(--board-text)}
+.save{margin-top:16px;width:100%;border-radius:999px;background:var(--gold);padding:14px 0;font-family:var(--display);font-size:24px;font-weight:700;letter-spacing:-.025em;color:#2a1b4a}
+.save:disabled{opacity:.4;cursor:default}
+/* lists */
+.todo{display:flex;align-items:flex-start;gap:12px;border-radius:12px;padding:8px}
+.todo:hover{background:var(--bg)}
+.check{margin-top:2px;display:flex;height:28px;width:28px;min-height:0;flex-shrink:0;align-items:center;justify-content:center;border-radius:999px;border:2px solid;font-weight:700;color:#fff}
+.badge{margin-left:8px;white-space:nowrap;border-radius:999px;padding:2px 8px;font-size:12px;line-height:16px;font-weight:700}
+.x{flex-shrink:0;padding:0 8px;font-size:18px;line-height:1;color:var(--dim)}
+.inp{width:100%;border-radius:12px;border:1px solid var(--border);background:var(--bg);padding:10px 12px}
+.btn{flex-shrink:0;border-radius:999px;background:var(--accent);color:var(--on-accent);padding:10px 20px;font-weight:700}
+.partner{border-radius:var(--radius);border:1.5px solid var(--gold);background:var(--surface);padding:20px}
+.pgrid{margin-top:12px;display:grid;gap:16px;align-items:start}
+@media(min-width:768px){.pgrid{grid-template-columns:repeat(2,1fr)}}
+@media(min-width:1280px){.pgrid{grid-template-columns:repeat(4,1fr)}}
+.link{font-size:14px;font-weight:600;color:var(--accent);text-decoration:underline;text-underline-offset:4px}
+.banner{position:sticky;top:0;z-index:5;background:#ecb52b;color:#2a1b4a;text-align:center;font-size:13px;font-weight:700;padding:6px 10px}
+</style>
+</head>
+<body>
+<div class="banner">Preview mockup of dashboard.peremis.com. Clicks work, nothing is saved yet.</div>
+<main id="app"></main>
+<script>
+const MONTHS=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const toKey=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+const parseKey=k=>new Date(k+"T00:00:00");
+const mondayKey=f=>{const d=new Date(f.getFullYear(),f.getMonth(),f.getDate());d.setDate(d.getDate()-((d.getDay()+6)%7));return toKey(d)};
+const shiftKey=(k,n)=>{const d=parseKey(k);d.setDate(d.getDate()+n);return toKey(d)};
+const fmtRange=k=>{const s=parseKey(k),e=parseKey(shiftKey(k,6));return `${MONTHS[s.getMonth()]} ${s.getDate()} – ${s.getMonth()===e.getMonth()?e.getDate():MONTHS[e.getMonth()]+" "+e.getDate()}, ${e.getFullYear()}`};
+const fmtShort=k=>{const d=parseKey(k);return `${MONTHS[d.getMonth()]} ${d.getDate()}`};
+const fmtDue=k=>{const d=parseKey(k);return `${["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][d.getDay()]} ${MONTHS[d.getMonth()]} ${d.getDate()}`};
+const clamp=n=>Number.isFinite(n)?Math.min(100000,Math.max(0,Math.floor(n))):0;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+let nid=100;
+const S={goal:100,weeks:[],partners:[
+ {id:1,name:"Dr. Steven",role:"Doctor · blog author",status:"Agreed Dec 20 to write Peremis blog articles for trust",nextStep:"Contract first, then writing — 1 blog a month to start"},
+ {id:2,name:"Janine",role:"Nurse practitioner · did 2 Peremis webinars",status:"Agreed to write; texted Dec 20, waiting on the proposal",nextStep:"Send her the proposal, then contract — 1 blog a month"},
+ {id:3,name:"Anytime Fitness · Tim Carr",role:"National director · owns 80 gyms",status:"Interested, but busy and traveling. Pitched Dec 13; follow-up proposed Tue Dec 22, 11am Central",nextStep:"Don't bug him. One partnership here could open 80 gyms — partners get promoted in the newsletter too"},
+ {id:4,name:"Central Health Magazine",role:"Media partner",status:"Partnered Dec 20 to promote Peremis",nextStep:"Win-win: Peremis partners get promoted in the newsletter too. Line up the first promotion"}],
+todos:[
+ {id:1,title:"Send Janine her proposal",detail:"She texted Dec 20 — she's waiting on it.",dueDate:"2026-12-20",done:false},
+ {id:2,title:"Confirm the Tim Carr call",detail:"Proposed Tue Dec 22, 11am Central. Awaiting his reply.",dueDate:"2026-12-22",done:false},
+ {id:3,title:"Get Dr. Steven's contract signed",detail:"Contract, then the first blog. 1 a month to start.",dueDate:null,done:false},
+ {id:4,title:"Start Ki as first creator",detail:"Agreed Dec 20: 3 Shorts a week.",dueDate:null,done:false},
+ {id:5,title:"Line up the first Central Health Magazine promotion",detail:"They partnered to promote Peremis. Partners get newsletter promotion in return.",dueDate:null,done:false},
+ {id:6,title:"Pitch Dr. Giovanni",detail:"Brother-in-law, also a doctor. The pitch is ready.",dueDate:null,done:false},
+ {id:7,title:"Work the gym, nutritionist and clinic list",detail:"Jimmy does the reach-out. Results get tracked here.",dueDate:null,done:false}]};
+const currentWeek=mondayKey(new Date());
+const U={selected:currentWeek,draft:null,notice:"",editingGoal:false,goalDraft:100,todoErr:"",editing:null,partnerErr:"",confirmWeek:null};
+
+function loadDraft(){const w=S.weeks.find(x=>x.weekStart===U.selected);U.draft={sales:w?.sales??0,creators:w?.creatorsPosting??0,partners:w?.partnersSigned??0,note:w?.note??""};U.notice=""}
+loadDraft();
+
+function board(){
+ const saved=S.weeks.find(w=>w.weekStart===U.selected),prev=S.weeks.find(w=>w.weekStart===shiftKey(U.selected,-7));
+ const other=S.weeks.filter(w=>w.weekStart!==U.selected).reduce((s,w)=>s+w.partnersSigned,0);
+ const d=U.draft,goal=S.goal,toGo=goal-d.sales,lit=Math.min(25,Math.round(d.sales/Math.max(1,goal)*25)),delta=prev?d.sales-prev.sales:null;
+ const dirty=!saved||d.sales!==saved.sales||d.creators!==saved.creatorsPosting||d.partners!==saved.partnersSigned||d.note!==saved.note;
+ const tile=(label,hint,key)=>`<div><p class="d" style="margin:0;font-size:16px;font-weight:600;text-transform:uppercase;letter-spacing:.14em;color:var(--board-dim)">${label}</p>
+  <div style="margin-top:6px;display:flex;align-items:center;gap:6px"><button class="tile-btn bfield" data-step="${key}:-1">−</button>
+  <input type="number" min="0" data-num="${key}" value="${d[key]}" class="bfield d" style="height:44px;width:100%;min-width:0;flex:1;border-radius:8px;text-align:center;font-size:30px;font-weight:600;color:var(--board-text)">
+  <button class="tile-btn bfield" data-step="${key}:1">+</button></div><p style="margin:4px 0 0;font-size:14px;color:var(--board-dim)">${hint}</p></div>`;
+ return `<section class="board" aria-label="Weekly scoreboard">
+ <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px">
+  <p class="d" style="margin:0;font-size:16px;font-weight:700;text-transform:uppercase;letter-spacing:.18em;color:var(--gold)">Sales this week</p>
+  ${U.editingGoal?`<form id="goalForm" style="display:flex;align-items:center;gap:8px"><label style="font-size:14px;color:var(--board-dim)">Weekly goal</label>
+   <input id="goalIn" type="number" min="1" value="${U.goalDraft}" class="bfield d" style="width:80px;border-radius:8px;padding:4px 8px;text-align:center;font-size:20px;font-weight:600;color:var(--gold)">
+   <button class="pill" style="background:var(--gold);padding:4px 12px;font-size:14px;font-weight:700;color:#2a1b4a">Set goal</button>
+   <button type="button" data-a="cancelGoal" style="padding:0 4px;font-size:14px;color:var(--board-dim);text-decoration:underline">Cancel</button></form>`
+  :`<button data-a="editGoal" class="pill" style="border:1px solid var(--board-line);padding:4px 12px;font-size:14px;font-weight:600;color:var(--board-dim)">Goal ${goal} · edit</button>`}
+ </div>
+ <div style="margin-top:4px;display:flex;align-items:baseline;gap:12px"><span class="big">${d.sales}</span><span class="d" style="font-size:36px;font-weight:500;color:var(--board-dim)">/ ${goal}</span></div>
+ <div style="margin-top:12px;display:flex;gap:4px">${Array.from({length:25},(_,i)=>`<span class="seg" style="background:${i<lit?"var(--gold)":"var(--gold-off)"}"></span>`).join("")}</div>
+ <p style="margin:12px 0 0;display:flex;flex-wrap:wrap;gap:4px 12px"><strong style="${toGo<=0?"color:var(--good-bright)":""}">${toGo<=0?"Goal hit. God willing, on to the next one.":toGo+" to go"}</strong>
+  ${delta!=null?`<span style="color:${delta>0?"var(--good-bright)":delta<0?"var(--bad-bright)":"var(--board-dim)"}">${delta>0?"▲ +"+delta:delta<0?"▼ "+delta:"Even"} vs last week</span>`:""}
+  ${delta==null&&!saved?`<span style="color:var(--board-dim)">Tap the numbers in, hit save. That's the whole job.</span>`:""}</p>
+ <div style="margin-top:16px;display:flex;align-items:center;gap:8px">
+  <button class="step bfield" data-step="sales:-1">−</button>
+  <input inputmode="numeric" data-num="sales" value="${d.sales}" class="bfield d" style="height:48px;width:100%;min-width:0;flex:1;border-radius:12px;text-align:center;font-size:30px;font-weight:600;color:var(--gold)">
+  <button class="step bfield" data-step="sales:1">+</button>
+  <button class="bfield d" data-step="sales:5" style="height:48px;flex-shrink:0;border-radius:12px;padding:0 12px;font-size:20px;font-weight:600;color:var(--board-text)">+5</button>
+ </div>
+ <div style="margin-top:20px;display:grid;grid-template-columns:1fr 1fr;gap:12px;border-top:1px solid var(--board-line);padding-top:20px">
+  ${tile("Creators posting","posted this week","creators")}${tile("Partners signed",`${other+d.partners} logged on the board`,"partners")}
+ </div>
+ <input id="note" placeholder="One line on the week — what moved, what didn't (optional)" value="${esc(d.note)}" class="bfield" style="margin-top:16px;width:100%;border-radius:12px;padding:10px 12px;color:var(--board-text)">
+ <button class="save" data-a="saveWeek" ${dirty?"":"disabled"}>${dirty?(saved?"Update this week":"Save this week"):"Saved ✓"}</button>
+ ${U.notice&&!dirty?`<p style="margin:8px 0 0;text-align:center;font-size:14px;color:var(--board-dim)">${U.notice}</p>`:""}
+</section>`}
+
+function actions(){
+ const today=toKey(new Date());
+ const items=[...S.todos].sort((a,b)=>(a.done-b.done)||(a.id-b.id)).map(t=>`<li class="todo">
+  <button class="check" data-toggle="${t.id}" style="border-color:${t.done?"var(--good)":"var(--border)"};background:${t.done?"var(--good)":"transparent"}">${t.done?"✓":""}</button>
+  <div style="min-width:0;flex:1"><p style="margin:0;font-weight:600;line-height:1.375;${t.done?"color:var(--dim);text-decoration:line-through":""}">${esc(t.title)}
+  ${t.dueDate&&!t.done?`<span class="badge" style="background:${t.dueDate<today?"var(--bad)":t.dueDate===today?"var(--gold)":"var(--bg)"};color:${t.dueDate<today?"#fff":t.dueDate===today?"#2a1b4a":"var(--dim)"}">${t.dueDate===today?"Today":fmtDue(t.dueDate)}</span>`:""}</p>
+  ${t.detail?`<p style="margin:0;font-size:14px;line-height:20px" class="dim">${esc(t.detail)}</p>`:""}</div>
+  <button class="x" data-deltodo="${t.id}">×</button></li>`).join("");
+ return `<section class="card" aria-label="Next actions"><h2 class="h2">Next actions</h2>
+ <ul style="list-style:none;margin:12px 0 0;padding:0">${items||`<li class="dim" style="padding:8px 0">Nothing on the list. Add the next move.</li>`}</ul>
+ <form id="todoForm" style="margin-top:16px;border-top:1px solid var(--border);padding-top:16px">
+  <input id="todoTitle" class="inp" placeholder="Next move…">
+  <div style="margin-top:8px;display:flex;align-items:center;gap:8px"><input id="todoDue" type="date" class="inp" style="min-width:0;flex:1;padding:8px 12px;font-size:14px"><button class="btn">Add action</button></div>
+  ${U.todoErr?`<p style="margin:8px 0 0;font-size:14px;color:var(--bad)">${U.todoErr}</p>`:""}
+ </form></section>`}
+
+function trend(){
+ const keys=Array.from({length:10},(_,i)=>shiftKey(currentWeek,-7*(9-i))),by=new Map(S.weeks.map(w=>[w.weekStart,w]));
+ const goal=S.goal,max=Math.max(goal,...S.weeks.map(w=>w.sales),1),total=S.weeks.reduce((s,w)=>s+w.sales,0),n=S.weeks.length;
+ return `<section class="card" aria-label="Sales trend"><div style="display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px"><h2 class="h2">Sales, week by week</h2>
+ ${n?`<p class="dim" style="margin:0;font-size:14px">${total} sales across ${n} logged ${n===1?"week":"weeks"}</p>`:""}</div>
+ <div style="position:relative;margin-top:24px;height:176px">
+  <div style="position:absolute;left:0;right:0;bottom:${goal/max*100}%;border-top:2px dashed var(--gold)"><span class="d" style="position:absolute;top:-24px;right:0;font-size:16px;font-weight:700;color:var(--gold-ink)">GOAL ${goal}</span></div>
+  <div style="display:flex;height:100%;align-items:flex-end;gap:10px">${keys.map(k=>{const w=by.get(k),s=w?.sales??0,sel=k===U.selected;
+   return `<button data-pick="${k}" style="display:flex;height:100%;min-width:0;flex:1;flex-direction:column;align-items:center;justify-content:flex-end">
+   ${w&&s>0?`<span class="d" style="margin-bottom:4px;font-size:18px;font-weight:600;line-height:1">${s}</span>`:""}
+   <span style="width:100%;border-radius:6px 6px 0 0;height:${w?`max(4px,${s/max*100}%)`:"4px"};background:${!w?"var(--border)":s>=goal?"var(--good)":sel?"var(--gold)":"var(--accent)"};opacity:${w&&!sel?.75:1}"></span></button>`}).join("")}</div>
+ </div>
+ <div style="margin-top:8px;display:flex;gap:10px">${keys.map(k=>`<span style="min-width:0;flex:1;text-align:center;font-size:12px;${k===U.selected?"font-weight:700":"color:var(--dim)"}">${parseKey(k).getMonth()+1}/${parseKey(k).getDate()}</span>`).join("")}</div>
+ <p class="dim" style="margin:12px 0 0;font-size:14px">${n===0?"No weeks logged yet. You went from zero to a couple of sales a week — log this one and the climb starts showing.":"Tap a bar to open that week."}</p></section>`}
+
+const MILESTONES=[{n:10,label:"Real traction"},{n:25,label:"The army is working"},{n:50,label:"Halfway to step one"},{n:100,label:"Step one — 100 a week"},{n:250,label:"About $500k net pace, on bundles"}];
+function road(){
+ const best=S.weeks.reduce((m,w)=>Math.max(m,w.sales),0),next=MILESTONES.find(m=>best<m.n);
+ return `<section class="card" aria-label="Milestones"><h2 class="h2">The road</h2>
+ <p class="dim" style="margin:4px 0 0;font-size:14px">${best>0?`Best week so far: ${best} sales.`:"Measured by your best week."}${next&&best>0?` Next stop: ${next.n}.`:""}</p>
+ <ul style="list-style:none;margin:16px 0 0;padding:0;display:grid;gap:12px">${MILESTONES.map(m=>{const hit=best>=m.n,isNext=next?.n===m.n;
+  return `<li style="display:flex;align-items:center;gap:12px"><span style="display:flex;height:32px;width:32px;flex-shrink:0;align-items:center;justify-content:center;border-radius:999px;border:2px solid ${hit?"var(--good)":isNext?"var(--gold)":"var(--border)"};background:${hit?"var(--good)":"transparent"};color:${hit?"#fff":"var(--dim)"};font-weight:700">${hit?"✓":""}</span>
+  <span class="d ${hit||isNext?"":"dim"}" style="width:56px;flex-shrink:0;font-size:30px;font-weight:700;line-height:1">${m.n}</span>
+  <span class="${hit||isNext?"":"dim"}" style="${hit||isNext?"font-weight:600":""}">${m.label}${isNext&&best>0?`<span class="dim" style="font-weight:400"> · ${m.n-best} more than your best</span>`:""}</span></li>`}).join("")}</ul>
+ <p class="dim" style="margin:16px 0 0;border-top:1px solid var(--border);padding-top:12px;font-size:14px">The point of all of it: freedom. No more working for people, no more worrying about money.</p></section>`}
+
+function pform(p){return `<form class="card" data-pform="${p?p.id:"new"}"><div style="display:grid;gap:8px">
+ <input name="name" class="inp" placeholder="Name" value="${esc(p?.name??"")}"><input name="role" class="inp" placeholder="Role — doctor, gym, clinic…" value="${esc(p?.role??"")}">
+ <textarea name="status" rows="2" class="inp" placeholder="Where it stands">${esc(p?.status??"")}</textarea><textarea name="nextStep" rows="2" class="inp" placeholder="Next step">${esc(p?.nextStep??"")}</textarea></div>
+ ${U.partnerErr?`<p style="margin:8px 0 0;font-size:14px;color:var(--bad)">${U.partnerErr}</p>`:""}
+ <div style="margin-top:12px;display:flex;flex-wrap:wrap;align-items:center;gap:8px"><button class="btn">${p?"Save partner":"Add partner"}</button>
+ <button type="button" data-a="cancelPartner" class="dim" style="padding:0 8px;font-size:14px;font-weight:600;text-decoration:underline">Cancel</button>
+ ${p?`<button type="button" data-delpartner="${p.id}" style="margin-left:auto;padding:0 8px;font-size:14px;font-weight:600;color:var(--bad);text-decoration:underline">Remove</button>`:""}</div></form>`}
+function partners(){
+ return `<section aria-label="Trust partners" style="margin-top:24px"><div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
+ <div><h2 class="d" style="margin:0;font-size:30px;line-height:36px;font-weight:700;letter-spacing:-.025em">Trust partners</h2><p class="dim" style="margin:0;font-size:14px">The names that make people believe. Distribution runs on trust.</p></div>
+ ${U.editing!=="new"?`<button data-a="newPartner" class="pill" style="flex-shrink:0;border:1px solid var(--border);background:var(--surface);padding:8px 16px;font-size:14px;font-weight:700">+ Partner</button>`:""}</div>
+ <div class="pgrid">${S.partners.map(p=>U.editing===p.id?pform(p):`<article class="partner"><div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px">
+  <h3 class="d" style="margin:0;font-size:24px;line-height:1.25;font-weight:600">${esc(p.name)}</h3><button data-editpartner="${p.id}" class="link" style="flex-shrink:0;padding:0 8px">Edit</button></div>
+  ${p.role?`<p class="dim" style="margin:0;font-size:14px;font-weight:600;text-transform:uppercase;letter-spacing:.025em">${esc(p.role)}</p>`:""}
+  ${p.status?`<p style="margin:12px 0 0;line-height:1.375">${esc(p.status)}</p>`:""}
+  ${p.nextStep?`<p style="margin:12px 0 0;border-top:1px solid var(--border);padding-top:12px;line-height:1.375"><span class="d" style="font-size:16px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--gold-ink)">Next · </span>${esc(p.nextStep)}</p>`:""}</article>`).join("")}
+ ${U.editing==="new"?pform(null):""}</div>${!S.partners.length&&U.editing!=="new"?`<p class="dim" style="margin-top:12px">No trust partners on the board yet.</p>`:""}</section>`}
+
+function logged(){
+ if(!S.weeks.length)return"";
+ return `<section class="card" style="margin-top:24px" aria-label="Logged weeks"><h2 class="h2">Logged weeks</h2><ul style="list-style:none;margin:8px 0 0;padding:0">
+ ${[...S.weeks].reverse().map((w,i)=>`<li style="display:flex;align-items:center;gap:12px;padding:12px 0;${i?"border-top:1px solid var(--border)":""}">
+  <button data-pick="${w.weekStart}" style="min-width:0;flex:1;text-align:left"><span style="font-weight:600;${w.weekStart===U.selected?"color:var(--accent)":""}">${fmtRange(w.weekStart)}</span>
+  <span class="dim" style="display:block;font-size:14px">${w.sales} sales · ${w.creatorsPosting} creators posting · ${w.partnersSigned} partners signed${w.note?" — "+esc(w.note):""}</span></button>
+  <span class="d" style="flex-shrink:0;font-size:30px;font-weight:700;line-height:1">${w.sales}</span>
+  ${U.confirmWeek===w.id?`<span style="display:flex;flex-shrink:0;gap:4px"><button data-delweek="${w.id}" class="pill" style="background:var(--bad);padding:6px 12px;font-size:14px;font-weight:700;color:#fff">Delete</button><button data-a="keepWeek" class="dim" style="padding:0 8px;font-size:14px;font-weight:600;text-decoration:underline">Keep</button></span>`
+  :`<button class="x" data-confirmweek="${w.id}">×</button>`}</li>`).join("")}</ul></section>`}
+
+function render(){
+ const sel=U.selected;
+ document.getElementById("app").innerHTML=`
+ <div class="picker"><button class="circ" data-a="prev">‹</button>
+  <div style="text-align:center"><p class="d" style="margin:0;font-size:30px;line-height:1;font-weight:700;letter-spacing:-.025em">${sel===currentWeek?"This week":"Week of "+fmtShort(sel)}</p><p class="dim" style="margin:4px 0 0;font-size:14px">${fmtRange(sel)}</p></div>
+  <button class="circ" data-a="next" ${sel>=currentWeek?"disabled":""}>›</button></div>
+ ${sel!==currentWeek?`<div style="padding-bottom:8px;text-align:center"><button data-a="back" class="link">Back to this week</button></div>`:""}
+ <div class="grid5"><div class="c3">${board()}</div><div class="c2">${actions()}</div></div>
+ <div class="grid5" style="margin-top:16px"><div class="c3">${trend()}</div><div class="c2">${road()}</div></div>
+ ${partners()}${logged()}
+ <section style="margin-top:24px;border-radius:var(--radius);background:var(--board);padding:24px;color:var(--board-text)">
+  <p class="d" style="margin:0;font-size:24px;line-height:32px;font-weight:700;letter-spacing:-.025em">One login. <span style="color:var(--gold)">Our house, our rules.</span></p>
+  <p style="margin:8px 0 0;max-width:42rem;color:var(--board-dim)">"We don't own Shopify." So this board is built Peremis-owned and lives at dashboard.peremis.com, behind a private login for Jimmy and the executive team: sales, creators, partners, trust partners, next actions, all in one place. Next step: a Dashboard link in the newsletter.peremis.com menu, then one login for both.</p>
+ </section>`}
+
+function pick(k){U.selected=k;loadDraft();render()}
+document.addEventListener("click",e=>{
+ const b=e.target.closest("button");if(!b)return;const ds=b.dataset;
+ if(ds.step){const[k,n]=ds.step.split(":");U.draft[k]=clamp(U.draft[k]+Number(n));render();return}
+ if(ds.pick)return pick(ds.pick);
+ if(ds.toggle){const t=S.todos.find(x=>x.id==ds.toggle);t.done=!t.done;return render()}
+ if(ds.deltodo){S.todos=S.todos.filter(x=>x.id!=ds.deltodo);return render()}
+ if(ds.editpartner){U.editing=Number(ds.editpartner);U.partnerErr="";return render()}
+ if(ds.delpartner){S.partners=S.partners.filter(x=>x.id!=ds.delpartner);U.editing=null;return render()}
+ if(ds.confirmweek){U.confirmWeek=Number(ds.confirmweek);return render()}
+ if(ds.delweek){S.weeks=S.weeks.filter(x=>x.id!=ds.delweek);U.confirmWeek=null;loadDraft();return render()}
+ switch(ds.a){
+  case"prev":return pick(shiftKey(U.selected,-7));case"next":return pick(shiftKey(U.selected,7));case"back":return pick(currentWeek);
+  case"editGoal":U.editingGoal=true;U.goalDraft=S.goal;return render();case"cancelGoal":U.editingGoal=false;return render();
+  case"newPartner":U.editing="new";U.partnerErr="";return render();case"cancelPartner":U.editing=null;return render();
+  case"keepWeek":U.confirmWeek=null;return render();
+  case"saveWeek":{const d=U.draft,w=S.weeks.find(x=>x.weekStart===U.selected);
+   if(w)Object.assign(w,{sales:d.sales,creatorsPosting:d.creators,partnersSigned:d.partners,note:d.note});
+   else{S.weeks.push({id:++nid,weekStart:U.selected,sales:d.sales,creatorsPosting:d.creators,partnersSigned:d.partners,note:d.note});S.weeks.sort((a,b)=>a.weekStart<b.weekStart?-1:1)}
+   U.notice="Saved. The board remembers it.";return render()}
+ }});
+document.addEventListener("input",e=>{const t=e.target;
+ if(t.dataset.num){U.draft[t.dataset.num]=clamp(Number(t.value));const p=t.selectionStart;render();const n=document.querySelector(`[data-num="${t.dataset.num}"]`);n.focus();try{n.setSelectionRange(p,p)}catch{}}
+ else if(t.id==="note"){U.draft.note=t.value;const p=t.selectionStart;render();const n=document.getElementById("note");n.focus();n.setSelectionRange(p,p)}
+ else if(t.id==="goalIn")U.goalDraft=clamp(Number(t.value))});
+document.addEventListener("focusin",e=>{if(e.target.matches("input[type=number],[data-num],#goalIn"))e.target.select()});
+document.addEventListener("submit",e=>{e.preventDefault();const f=e.target;
+ if(f.id==="goalForm"){S.goal=Math.max(1,U.goalDraft);U.editingGoal=false;return render()}
+ if(f.id==="todoForm"){const t=f.querySelector("#todoTitle").value.trim(),d=f.querySelector("#todoDue").value;if(!t){U.todoErr="Write the action first.";return render()}
+  S.todos.push({id:++nid,title:t,detail:"",dueDate:d||null,done:false});U.todoErr="";return render()}
+ if(f.dataset.pform){const v=Object.fromEntries(new FormData(f));if(!v.name.trim()){U.partnerErr="Give the partner a name.";return render()}
+  if(f.dataset.pform==="new")S.partners.push({id:++nid,...v,name:v.name.trim()});else Object.assign(S.partners.find(p=>p.id==f.dataset.pform),v,{name:v.name.trim()});
+  U.editing=null;U.partnerErr="";return render()}});
+render();
+</script>
+</body>
+</html>
