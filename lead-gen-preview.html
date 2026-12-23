@@ -82,6 +82,17 @@ td{padding:11px 6px;border-bottom:1px solid #f1ece2}
 .goalTag{position:absolute;right:0;top:-22px;font-size:12px;font-weight:700;color:#9a7300}
 .note{font-size:12px;color:var(--muted);margin-top:22px}
 .banner{background:#fdf3d6;border:1px solid var(--gold);border-radius:12px;padding:10px 14px;font-size:13px;color:#5c4300;margin-bottom:18px}
+.lhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+.lead{background:var(--deep);color:#fff;border-radius:14px;padding:20px 22px;margin-bottom:12px}
+.ltype{color:var(--gold);font-size:12px;letter-spacing:.12em;text-transform:uppercase;font-weight:700}
+.lname{font-family:'Bricolage Grotesque',sans-serif;font-size:26px;font-weight:700;margin:6px 0 4px}
+.laddr{color:#cfc6e6}
+.lrow{display:flex;align-items:center;gap:14px;margin-top:16px;flex-wrap:wrap}
+.call{background:var(--gold);color:var(--deep);font-weight:700;padding:11px 18px;border-radius:999px;font-size:16px}
+.lmeta{color:#cfc6e6;font-size:13px}
+.hist{font-size:13px;color:var(--muted);background:#faf6ee;border:1px dashed var(--line);border-radius:10px;padding:10px 12px;margin-bottom:16px}
+.two{display:grid;grid-template-columns:1fr 2fr;gap:10px}
+.btn.ghost{background:transparent;border:1px solid var(--line);color:var(--muted)}
 </style>
 </head>
 <body>
@@ -94,7 +105,7 @@ td{padding:11px 6px;border-bottom:1px solid #f1ece2}
   </aside>
 
   <main class="main">
-    <div class="banner">Preview only. Sample numbers, nothing is saved.</div>
+    <div class="banner">Preview only. Sample lead and numbers, no real contact info shown here.</div>
     <div class="top">
       <div>
         <h1>Lead Gen</h1>
@@ -124,16 +135,23 @@ td{padding:11px 6px;border-bottom:1px solid #f1ece2}
 
     <div class="grid g2 mt">
       <div class="card">
-        <h3>Log a call</h3>
-        <label>Business name</label><input class="in" value="Northside Strength Gym">
-        <label>Type</label>
-        <div class="chips"><span class="chip on">Gym</span><span class="chip">Clinic</span><span class="chip">Health store</span><span class="chip">Wellness center</span></div>
-        <label>Result</label>
+        <div class="lhead"><h3>Your next lead</h3><span class="pill p-purple">Lead 85 of 120 today</span></div>
+        <div class="lead">
+          <div class="ltype">Chiropractor</div>
+          <div class="lname">Dr. Sample Name, DC</div>
+          <div class="laddr">123 Example St, Suite 100, Austin, TX</div>
+          <div class="lrow">
+            <a class="call">Call (555) 010 0199</a>
+            <span class="lmeta">Local time 2:44 pm. First call to this lead.</span>
+          </div>
+        </div>
+        <div class="hist"><b>Last touch:</b> none yet. Email is hidden and never shown to the VA.</div>
+        <label>How did it go?</label>
         <div class="chips"><span class="chip">No answer</span><span class="chip">No</span><span class="chip on">Call back</span><span class="chip">Booked with Jimmy</span><span class="chip">Signed up</span></div>
-        <label>Follow up on</label><input class="in" value="Dec 29, 2026">
+        <label>Call back on</label><input class="in" value="Dec 29, 2026">
         <label>Note</label>
-        <input class="in" value="Asked for pricing sheet. Call back next Tuesday after 2pm.">
-        <button class="btn">Save call</button>
+        <input class="in" value="Front desk asked for pricing. Doctor in after 2pm Tuesday.">
+        <div class="two"><button class="btn ghost">Wrong number</button><button class="btn">Save and next lead</button></div>
       </div>
 
       <div class="grid" style="gap:16px">
@@ -151,7 +169,7 @@ td{padding:11px 6px;border-bottom:1px solid #f1ece2}
         </div>
         <div class="card">
           <h3>Follow ups due</h3>
-          <div class="fu"><div><b>Lakeview Family Clinic</b><span>Clinic. Wants samples info</span></div><span class="pill p-gold">Today</span></div>
+          <div class="fu"><div><b>Lakeview Family Clinic</b><span>Clinic. Wants samples info. Shows up as your next lead today</span></div><span class="pill p-gold">Today</span></div>
           <div class="fu"><div><b>Green Leaf Nutrition</b><span>Health store. Manager back Thursday</span></div><span class="pill p-grey">Dec 24</span></div>
           <div class="fu"><div><b>Core Balance Wellness</b><span>Wellness center. Send deck first</span></div><span class="pill p-grey">Dec 29</span></div>
         </div>
@@ -180,7 +198,7 @@ td{padding:11px 6px;border-bottom:1px solid #f1ece2}
       </table>
     </div>
 
-    <p class="note">Bonuses are paid only after the new partner's first order is confirmed in the partner system. Jimmy view adds every VA, monthly pay totals and a list export.</p>
+    <p class="note">Bonuses are paid only after the new partner's first order is confirmed in the partner system. Leads come from the newsletter list automatically. Unsubscribed contacts and current partners are skipped. Jimmy view adds every VA, monthly pay totals and a list export.</p>
   </main>
 </div>
 </body>
