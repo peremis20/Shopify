@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Peremis caller onboarding preview</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;700;800&family=Hanken+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#211a33;--deep:#2a1b4a;--brand:#3b2470;--gold:#ecb52b;--cream:#f3efe6;--muted:#6b6482;--line:#e8e1d3}
+*{box-sizing:border-box}
+body{margin:0;background:var(--cream);color:var(--ink);font-family:'Hanken Grotesk',sans-serif;font-size:15px;line-height:1.55}
+h1,h2,h3{font-family:'Bricolage Grotesque',sans-serif;color:var(--deep);margin:0}
+.page{max-width:1240px;margin:0 auto;padding:36px 28px 60px}
+.page>p{color:var(--muted);margin:6px 0 26px}
+.cols{display:grid;grid-template-columns:1fr 1.15fr;gap:28px;align-items:start}
+.tag{display:inline-block;font-size:12px;letter-spacing:.12em;text-transform:uppercase;font-weight:700;color:var(--muted);margin-bottom:10px}
+.mail{background:#fff;border-radius:18px;overflow:hidden;box-shadow:0 8px 24px rgba(42,27,74,.08)}
+.mhead{padding:14px 20px;border-bottom:1px solid var(--line);font-size:13px;color:var(--muted)}
+.mhead b{color:var(--ink)}
+.mbody{padding:28px 30px}
+.logo{font-family:'Bricolage Grotesque';font-weight:800;font-size:22px;color:var(--deep);letter-spacing:.02em}
+.mbody h2{font-size:24px;margin:18px 0 10px}
+.btn{display:inline-block;background:var(--gold);color:var(--deep);font-family:'Bricolage Grotesque';font-weight:700;padding:12px 26px;border-radius:999px;text-decoration:none;margin:8px 0 18px}
+.box{background:var(--cream);border-radius:12px;padding:14px 18px;margin:14px 0}
+.box ol,.box ul{margin:6px 0;padding-left:20px}
+.small{font-size:13px;color:var(--muted)}
+.screen{background:var(--deep);border-radius:22px;padding:34px}
+.screen .logo{color:#fff;margin-bottom:22px}
+.terms{background:#fff;border-radius:18px;padding:26px 28px}
+.terms h2{font-size:24px}
+.terms .lead{color:var(--muted);margin:6px 0 16px}
+.scroll{border:1px solid var(--line);border-radius:12px;padding:16px 20px;max-height:none;background:#fcfaf5;font-size:14px}
+.scroll h3{font-size:15px;margin:14px 0 4px}
+.scroll h3:first-child{margin-top:0}
+.scroll p{margin:0}
+.in{width:100%;padding:11px 13px;border-radius:10px;border:1px solid var(--line);background:#faf6ee;font:inherit;margin:6px 0 12px}
+.chk{display:flex;gap:10px;align-items:flex-start;margin:14px 0 6px;font-weight:600;color:#3a3349;font-size:14px}
+.chk i{width:20px;height:20px;border-radius:6px;border:2px solid var(--deep);flex-shrink:0;margin-top:1px}
+.go{display:block;width:100%;text-align:center;background:var(--gold);color:var(--deep);font-family:'Bricolage Grotesque';font-weight:700;font-size:17px;padding:13px;border-radius:999px;margin-top:14px}
+label{font-size:13px;font-weight:600;color:#3a3349;display:block;margin-top:14px}
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>New caller onboarding</h1>
+  <p>Left: the email they get when you add them. Right: the screen they see the first time they sign in. Lead Gen stays locked until they agree.</p>
+  <div class="cols">
+    <div>
+      <span class="tag">1. Welcome email</span>
+      <div class="mail">
+        <div class="mhead">From <b>Peremis &lt;hello@peremis.com&gt;</b><br>Subject <b>Welcome to the Peremis calling team</b></div>
+        <div class="mbody">
+          <div class="logo">PEREMIS</div>
+          <h2>Hi Ana, welcome aboard.</h2>
+          <p>You're set up to call gyms, clinics, health stores and wellness centers for Peremis. Everything you need is in one screen.</p>
+          <a class="btn" href="#">Open your dashboard</a>
+          <div class="box"><b>Getting in</b>
+            <ol>
+              <li>Go to dashboard.peremis.com and enter this email address.</li>
+              <li>We'll email you a 6 digit code. Type it in.</li>
+              <li>Read and accept the caller agreement. Then your first lead shows up.</li>
+            </ol>
+          </div>
+          <div class="box"><b>Your goal</b>
+            <ul>
+              <li>About 120 dials per shift, one 8 hour shift a week.</li>
+              <li>$100 a month, plus $200 for each clinic or gym that signs up and places its first order.</li>
+            </ul>
+          </div>
+          <div class="box"><b>Tips that work</b>
+            <ul>
+              <li>Ask for the owner or practice manager by name if you can.</li>
+              <li>Keep it short. Your job is to book a call with Jimmy, not to close on the first call.</li>
+              <li>Log every call before you take the next one, even no answers.</li>
+              <li>Never talk about health results or make medical claims.</li>
+            </ul>
+          </div>
+          <p>Questions? Just reply to this email.</p>
+          <p>Jimmy<br><span class="small">Peremis</span></p>
+        </div>
+      </div>
+    </div>
+    <div>
+      <span class="tag">2. First sign in</span>
+      <div class="screen">
+        <div class="logo">PEREMIS</div>
+        <div class="terms">
+          <h2>Caller agreement</h2>
+          <p class="lead">Please read this once. You only need to accept it the first time.</p>
+          <div class="scroll">
+            <h3>The work</h3>
+            <p>You make outbound calls to businesses from the Lead Gen screen, one 8 hour shift a week, aiming for about 120 dials per shift. You log the result of every call.</p>
+            <h3>Pay</h3>
+            <p>$100 per month for the weekly shift, plus a $200 bonus for each clinic or gym that signs up through you. A bonus is earned once that partner's first order comes in and Peremis confirms it. Paid monthly by the method we agree on.</p>
+            <h3>Independent contractor</h3>
+            <p>You work as an independent contractor, not an employee. You're responsible for your own taxes, equipment and internet.</p>
+            <h3>Leads are confidential</h3>
+            <p>Every lead, phone number, address and note belongs to Peremis. Use them only for Peremis calls. Don't copy, save, share or sell them, and don't contact these businesses for anyone else, during or after this work.</p>
+            <h3>How we talk to people</h3>
+            <p>Be honest and polite. Say you're calling for Peremis. Never make medical or health claims about the products. If someone asks not to be called again, mark them No and they won't come back.</p>
+            <h3>Honest logging</h3>
+            <p>Log only calls you actually made, with the real result. Made up calls or signups end the agreement and cancel any unpaid bonus.</p>
+            <h3>Ending</h3>
+            <p>Either side can end this at any time. Pay owed for completed work and any bonus already earned is still paid.</p>
+          </div>
+          <label>Type your full name</label>
+          <input class="in" value="Ana Sample">
+          <div class="chk"><i></i><span>I have read and agree to the caller agreement.</span></div>
+          <div class="go">Agree and start calling</div>
+          <p class="small" style="margin-top:10px">We save your name, the date and time, and the version you agreed to. You can view it again anytime from the menu.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>
