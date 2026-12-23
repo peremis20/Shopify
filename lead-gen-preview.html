@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Peremis Lead Gen preview</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;700;800&family=Hanken+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#211a33;--deep:#2a1b4a;--brand:#3b2470;--gold:#ecb52b;--cream:#f3efe6;--card:#fff;--muted:#6b6482;--line:#e8e1d3;--ok:#2f7a55;--okbg:#e7f3ec}
+*{box-sizing:border-box}
+body{margin:0;background:var(--cream);color:var(--ink);font-family:'Hanken Grotesk',sans-serif;font-size:15px}
+h1,h2,h3,.big{font-family:'Bricolage Grotesque',sans-serif;color:var(--deep);margin:0}
+.wrap{display:flex;min-height:100vh}
+.side{width:230px;background:var(--deep);color:#d6cbef;padding:26px 14px;display:flex;flex-direction:column;flex-shrink:0}
+.logo{font-family:'Bricolage Grotesque';font-weight:800;color:#fff;font-size:20px;padding:0 10px 24px}
+.nav{display:block;padding:11px 12px;border-radius:10px;color:#d6cbef;text-decoration:none;font-weight:600;margin-bottom:4px}
+.nav:hover{background:var(--brand);color:#fff}
+.nav.on{background:var(--gold);color:var(--deep)}
+.nav small{display:block;font-weight:500;font-size:12px;opacity:.75}
+.side .foot{margin-top:auto;border-top:1px solid var(--brand);padding:14px 10px 0;font-size:13px;color:#b9acd8}
+.main{flex:1;padding:30px 36px 60px;max-width:1180px}
+.top{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:22px;gap:16px;flex-wrap:wrap}
+.top p{margin:6px 0 0;color:var(--muted)}
+.toggle{display:flex;background:#e9e2d4;border-radius:999px;padding:4px}
+.toggle span{padding:7px 16px;border-radius:999px;font-weight:600;font-size:13px;color:var(--muted)}
+.toggle span.on{background:var(--deep);color:#fff}
+.grid{display:grid;gap:16px}
+.g4{grid-template-columns:repeat(4,1fr)}
+.g2{grid-template-columns:1.35fr 1fr}
+.card{background:var(--card);border-radius:18px;padding:20px 22px;box-shadow:0 1px 2px rgba(42,27,74,.06),0 8px 24px rgba(42,27,74,.07)}
+.dark{background:var(--deep);color:#e9e2f7}
+.dark h2,.dark h3,.dark .big{color:#fff}
+.lab{font-size:12px;letter-spacing:.12em;text-transform:uppercase;font-weight:700;color:var(--muted)}
+.dark .lab{color:var(--gold)}
+.big{font-size:38px;font-weight:800;line-height:1.1;margin-top:8px}
+.big small{font-size:18px;color:var(--muted);font-weight:600}
+.dark .big small{color:#b9acd8}
+.sub{color:var(--muted);font-size:13px;margin-top:4px}
+.dark .sub{color:#b9acd8}
+.bar{height:10px;background:#e4def0;border-radius:99px;overflow:hidden;margin-top:12px}
+.dark .bar{background:#3d2d63}
+.bar i{display:block;height:100%;background:var(--gold);border-radius:99px}
+.bar.p i{background:var(--brand)}
+.mt{margin-top:16px}
+h3{font-size:18px;margin-bottom:14px}
+.types .row{display:grid;grid-template-columns:140px 1fr 70px;align-items:center;gap:12px;margin:12px 0}
+.types .row b{font-family:'Bricolage Grotesque';color:var(--deep);text-align:right}
+.types .bar{margin:0}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 14px}
+.chip{padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:#faf6ee;font-weight:600;font-size:13px;color:var(--deep)}
+.chip.on{background:var(--deep);color:#fff;border-color:var(--deep)}
+.chip.gold{background:var(--gold);border-color:var(--gold);color:var(--deep)}
+label{display:block;font-size:13px;font-weight:600;color:#3a3349;margin-bottom:6px}
+.in{width:100%;padding:11px 13px;border-radius:10px;border:1px solid var(--line);background:#faf6ee;font:inherit;color:var(--ink);margin-bottom:14px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.btn{display:block;width:100%;text-align:center;background:var(--gold);color:var(--deep);font-family:'Bricolage Grotesque';font-weight:700;font-size:17px;padding:13px;border-radius:999px;border:0}
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:6px}
+.step{background:#3d2d63;border-radius:12px;padding:12px;text-align:center}
+.step b{display:block;font-family:'Bricolage Grotesque';font-size:24px;color:#fff}
+.step span{font-size:12px;color:#b9acd8}
+.step.hit{background:var(--gold)}
+.step.hit b,.step.hit span{color:var(--deep)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:8px 6px;border-bottom:1px solid var(--line)}
+td{padding:11px 6px;border-bottom:1px solid #f1ece2}
+.pill{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700}
+.p-ok{background:var(--okbg);color:var(--ok)}
+.p-gold{background:#fdf3d6;color:#7a5a00}
+.p-grey{background:#f4efe5;color:#5f5872}
+.p-purple{background:#efe9fa;color:var(--brand)}
+.fu{display:flex;justify-content:space-between;align-items:center;padding:11px 0;border-bottom:1px solid #f1ece2}
+.fu:last-child{border:0}
+.fu b{display:block}
+.fu span{font-size:13px;color:var(--muted)}
+.chart{display:flex;align-items:flex-end;gap:12px;height:150px;padding-top:10px;border-top:2px dashed var(--gold);position:relative}
+.chart .c{flex:1;height:100%;display:flex;align-items:flex-end}
+.chart .c i{display:block;width:100%;background:var(--brand);border-radius:8px 8px 0 0}
+.chart .c.now i{background:var(--gold)}
+.xl{display:flex;gap:12px;margin-top:6px}
+.xl span{flex:1;text-align:center;font-size:12px;color:var(--muted)}
+.goalTag{position:absolute;right:0;top:-22px;font-size:12px;font-weight:700;color:#9a7300}
+.note{font-size:12px;color:var(--muted);margin-top:22px}
+.banner{background:#fdf3d6;border:1px solid var(--gold);border-radius:12px;padding:10px 14px;font-size:13px;color:#5c4300;margin-bottom:18px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <aside class="side">
+    <div class="logo">Peremis</div>
+    <a class="nav" href="#">Scoreboard<small>Sales, creators, partners</small></a>
+    <a class="nav on" href="#">Lead Gen<small>Calls, signups, bonus</small></a>
+    <div class="foot">Signed in as Maria (VA)<br>Shift day: Tuesday</div>
+  </aside>
+
+  <main class="main">
+    <div class="banner">Preview only. Sample numbers, nothing is saved.</div>
+    <div class="top">
+      <div>
+        <h1>Lead Gen</h1>
+        <p>Tuesday shift, Dec 22, 2026. Goal is 120 dials per shift.</p>
+      </div>
+      <div class="toggle"><span class="on">VA view</span><span>Jimmy view</span></div>
+    </div>
+
+    <div class="grid g4">
+      <div class="card dark">
+        <div class="lab">Dials this shift</div>
+        <div class="big">84 <small>/ 120</small></div>
+        <div class="bar"><i style="width:70%"></i></div>
+        <div class="sub">36 to go. About 4 hours left.</div>
+      </div>
+      <div class="card">
+        <div class="lab">Conversations</div>
+        <div class="big">19</div>
+        <div class="sub">23% of dials reached a person</div>
+      </div>
+      <div class="card">
+        <div class="lab">Calls booked with Jimmy</div>
+        <div class="big">3</div>
+        <div class="sub">2 clinics, 1 gym</div>
+      </div>
+      <div class="card">
+        <div class="lab">Signups this month</div>
+        <div class="big">2</div>
+        <div class="sub">1 paid, 1 waiting on first order</div>
+      </div>
+    </div>
+
+    <div class="grid g2 mt">
+      <div class="card">
+        <h3>Log a call</h3>
+        <div class="two">
+          <div><label>Business name</label><input class="in" value="Northside Strength Gym"></div>
+          <div><label>Phone</label><input class="in" value="(312) 555 0148"></div>
+        </div>
+        <label>Type</label>
+        <div class="chips"><span class="chip on">Gym</span><span class="chip">Clinic</span><span class="chip">Health store</span><span class="chip">Wellness center</span></div>
+        <label>Result</label>
+        <div class="chips"><span class="chip">No answer</span><span class="chip">Voicemail</span><span class="chip">Not interested</span><span class="chip on">Call back</span><span class="chip">Booked with Jimmy</span><span class="chip">Signed up</span></div>
+        <div class="two">
+          <div><label>Follow up on</label><input class="in" value="Dec 29, 2026"></div>
+          <div><label>Contact name</label><input class="in" value="Owner, Mike"></div>
+        </div>
+        <label>Note</label>
+        <input class="in" value="Asked for pricing sheet. Call back next Tuesday after 2pm.">
+        <button class="btn">Save call</button>
+      </div>
+
+      <div class="grid" style="gap:16px">
+        <div class="card dark">
+          <div class="lab">Bonus tracker, December</div>
+          <div class="big">$300 <small>earned</small></div>
+          <div class="sub">$100 base plus $200 for each partner that signs and places a first order.</div>
+          <div class="steps mt">
+            <div class="step hit"><b>$100</b><span>Base</span></div>
+            <div class="step hit"><b>$200</b><span>Signup 1 paid</span></div>
+            <div class="step"><b>$200</b><span>Signup 2 pending</span></div>
+            <div class="step"><b>$200</b><span>Next signup</span></div>
+          </div>
+          <div class="sub mt">Pending turns paid when VitalCare places its first order.</div>
+        </div>
+        <div class="card">
+          <h3>Follow ups due</h3>
+          <div class="fu"><div><b>Lakeview Family Clinic</b><span>Clinic. Wants samples info</span></div><span class="pill p-gold">Today</span></div>
+          <div class="fu"><div><b>Green Leaf Nutrition</b><span>Health store. Manager back Thursday</span></div><span class="pill p-grey">Dec 24</span></div>
+          <div class="fu"><div><b>Core Balance Wellness</b><span>Wellness center. Send deck first</span></div><span class="pill p-grey">Dec 29</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid g2 mt">
+      <div class="card types">
+        <h3>Dials by type, this shift</h3>
+        <div class="row"><span>Gyms</span><div class="bar p"><i style="width:64%"></i></div><b>34</b></div>
+        <div class="row"><span>Clinics</span><div class="bar p"><i style="width:47%"></i></div><b>25</b></div>
+        <div class="row"><span>Health stores</span><div class="bar p"><i style="width:26%"></i></div><b>14</b></div>
+        <div class="row"><span>Wellness centers</span><div class="bar p"><i style="width:21%"></i></div><b>11</b></div>
+      </div>
+      <div class="card">
+        <h3>Dials per shift</h3>
+        <div class="chart">
+          <span class="goalTag">GOAL 120</span>
+          <div class="c"><i style="height:62%"></i></div>
+          <div class="c"><i style="height:78%"></i></div>
+          <div class="c"><i style="height:91%"></i></div>
+          <div class="c"><i style="height:96%"></i></div>
+          <div class="c now"><i style="height:70%"></i></div>
+        </div>
+        <div class="xl"><span>Nov 24</span><span>Dec 1</span><span>Dec 8</span><span>Dec 15</span><span><b>Dec 22</b></span></div>
+      </div>
+    </div>
+
+    <div class="card mt">
+      <h3>Recent calls</h3>
+      <table>
+        <tr><th>Time</th><th>Business</th><th>Type</th><th>Result</th><th>Follow up</th></tr>
+        <tr><td>2:41 pm</td><td>Northside Strength Gym</td><td>Gym</td><td><span class="pill p-purple">Call back</span></td><td>Dec 29</td></tr>
+        <tr><td>2:33 pm</td><td>VitalCare Wellness</td><td>Clinic</td><td><span class="pill p-ok">Signed up</span></td><td>First order pending</td></tr>
+        <tr><td>2:20 pm</td><td>Pure Body Health Foods</td><td>Health store</td><td><span class="pill p-grey">Voicemail</span></td><td>Dec 29</td></tr>
+        <tr><td>2:12 pm</td><td>Elevate Chiropractic</td><td>Clinic</td><td><span class="pill p-gold">Booked with Jimmy</span></td><td>Dec 23, 11am</td></tr>
+        <tr><td>2:05 pm</td><td>Iron Republic Fitness</td><td>Gym</td><td><span class="pill p-grey">Not interested</span></td><td></td></tr>
+      </table>
+    </div>
+
+    <p class="note">Bonuses are paid only after the new partner's first order is confirmed in the partner system. Jimmy view adds every VA, monthly pay totals and a list export.</p>
+  </main>
+</div>
+</body>
+</html>
