@@ -26,7 +26,7 @@ h1,h2,h3,.big{font-family:'Bricolage Grotesque',sans-serif;color:var(--deep);mar
 .toggle span{padding:7px 16px;border-radius:999px;font-weight:600;font-size:13px;color:var(--muted)}
 .toggle span.on{background:var(--deep);color:#fff}
 .grid{display:grid;gap:16px}
-.g4{grid-template-columns:repeat(4,1fr)}
+.g4{grid-template-columns:repeat(3,1fr)}
 .g2{grid-template-columns:1.35fr 1fr}
 .card{background:var(--card);border-radius:18px;padding:20px 22px;box-shadow:0 1px 2px rgba(42,27,74,.06),0 8px 24px rgba(42,27,74,.07)}
 .dark{background:var(--deep);color:#e9e2f7}
@@ -111,11 +111,6 @@ td{padding:11px 6px;border-bottom:1px solid #f1ece2}
         <div class="sub">36 to go. About 4 hours left.</div>
       </div>
       <div class="card">
-        <div class="lab">Conversations</div>
-        <div class="big">19</div>
-        <div class="sub">23% of dials reached a person</div>
-      </div>
-      <div class="card">
         <div class="lab">Calls booked with Jimmy</div>
         <div class="big">3</div>
         <div class="sub">2 clinics, 1 gym</div>
@@ -130,18 +125,12 @@ td{padding:11px 6px;border-bottom:1px solid #f1ece2}
     <div class="grid g2 mt">
       <div class="card">
         <h3>Log a call</h3>
-        <div class="two">
-          <div><label>Business name</label><input class="in" value="Northside Strength Gym"></div>
-          <div><label>Phone</label><input class="in" value="(312) 555 0148"></div>
-        </div>
+        <label>Business name</label><input class="in" value="Northside Strength Gym">
         <label>Type</label>
         <div class="chips"><span class="chip on">Gym</span><span class="chip">Clinic</span><span class="chip">Health store</span><span class="chip">Wellness center</span></div>
         <label>Result</label>
-        <div class="chips"><span class="chip">No answer</span><span class="chip">Voicemail</span><span class="chip">Not interested</span><span class="chip on">Call back</span><span class="chip">Booked with Jimmy</span><span class="chip">Signed up</span></div>
-        <div class="two">
-          <div><label>Follow up on</label><input class="in" value="Dec 29, 2026"></div>
-          <div><label>Contact name</label><input class="in" value="Owner, Mike"></div>
-        </div>
+        <div class="chips"><span class="chip">No answer</span><span class="chip">No</span><span class="chip on">Call back</span><span class="chip">Booked with Jimmy</span><span class="chip">Signed up</span></div>
+        <label>Follow up on</label><input class="in" value="Dec 29, 2026">
         <label>Note</label>
         <input class="in" value="Asked for pricing sheet. Call back next Tuesday after 2pm.">
         <button class="btn">Save call</button>
@@ -169,25 +158,13 @@ td{padding:11px 6px;border-bottom:1px solid #f1ece2}
       </div>
     </div>
 
-    <div class="grid g2 mt">
+    <div class="grid mt">
       <div class="card types">
         <h3>Dials by type, this shift</h3>
         <div class="row"><span>Gyms</span><div class="bar p"><i style="width:64%"></i></div><b>34</b></div>
         <div class="row"><span>Clinics</span><div class="bar p"><i style="width:47%"></i></div><b>25</b></div>
         <div class="row"><span>Health stores</span><div class="bar p"><i style="width:26%"></i></div><b>14</b></div>
         <div class="row"><span>Wellness centers</span><div class="bar p"><i style="width:21%"></i></div><b>11</b></div>
-      </div>
-      <div class="card">
-        <h3>Dials per shift</h3>
-        <div class="chart">
-          <span class="goalTag">GOAL 120</span>
-          <div class="c"><i style="height:62%"></i></div>
-          <div class="c"><i style="height:78%"></i></div>
-          <div class="c"><i style="height:91%"></i></div>
-          <div class="c"><i style="height:96%"></i></div>
-          <div class="c now"><i style="height:70%"></i></div>
-        </div>
-        <div class="xl"><span>Nov 24</span><span>Dec 1</span><span>Dec 8</span><span>Dec 15</span><span><b>Dec 22</b></span></div>
       </div>
     </div>
 
@@ -197,9 +174,9 @@ td{padding:11px 6px;border-bottom:1px solid #f1ece2}
         <tr><th>Time</th><th>Business</th><th>Type</th><th>Result</th><th>Follow up</th></tr>
         <tr><td>2:41 pm</td><td>Northside Strength Gym</td><td>Gym</td><td><span class="pill p-purple">Call back</span></td><td>Dec 29</td></tr>
         <tr><td>2:33 pm</td><td>VitalCare Wellness</td><td>Clinic</td><td><span class="pill p-ok">Signed up</span></td><td>First order pending</td></tr>
-        <tr><td>2:20 pm</td><td>Pure Body Health Foods</td><td>Health store</td><td><span class="pill p-grey">Voicemail</span></td><td>Dec 29</td></tr>
+        <tr><td>2:20 pm</td><td>Pure Body Health Foods</td><td>Health store</td><td><span class="pill p-grey">No answer</span></td><td>Dec 29</td></tr>
         <tr><td>2:12 pm</td><td>Elevate Chiropractic</td><td>Clinic</td><td><span class="pill p-gold">Booked with Jimmy</span></td><td>Dec 23, 11am</td></tr>
-        <tr><td>2:05 pm</td><td>Iron Republic Fitness</td><td>Gym</td><td><span class="pill p-grey">Not interested</span></td><td></td></tr>
+        <tr><td>2:05 pm</td><td>Iron Republic Fitness</td><td>Gym</td><td><span class="pill p-grey">No</span></td><td></td></tr>
       </table>
     </div>
 
