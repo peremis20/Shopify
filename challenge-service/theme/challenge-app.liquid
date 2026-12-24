@@ -1,0 +1,312 @@
+{%- comment -%}
+  The Peremis 10 Day Reset app. One section, two views:
+  "start" asks the ten questions and signs people up, "dashboard" is their personal page.
+{%- endcomment -%}
+{%- assign s = section.settings -%}
+<style>
+#pc{font-family:'Hanken Grotesk',system-ui,sans-serif;color:#211a33;background:#f4efe5;padding:48px 20px 80px;min-height:70vh}
+#pc *{box-sizing:border-box}
+#pc [hidden]{display:none!important}
+#pc .wrap{max-width:680px;margin:0 auto}
+#pc .wrap.wide{max-width:1040px}
+#pc h1,#pc h2,#pc h3{font-family:'Bricolage Grotesque',sans-serif;font-weight:800;margin:0;letter-spacing:-.02em;line-height:1.1;color:inherit}
+#pc h1{font-size:clamp(32px,5vw,50px)}
+#pc h2{font-size:clamp(26px,4vw,36px)}
+#pc h3{font-size:22px}
+#pc h1:focus,#pc h2:focus{outline:none}
+#pc p{margin:0;font-size:17px;line-height:1.6;color:#4a4458}
+#pc .stack{display:flex;flex-direction:column;gap:18px}
+#pc .btn{display:inline-flex;align-items:center;justify-content:center;background:#ecb52b;color:#2a1b4a;text-decoration:none;font:700 17px/1.2 'Hanken Grotesk',sans-serif;padding:17px 32px;border:0;border-radius:999px;cursor:pointer}
+#pc .btn:hover{background:#f3c14a}
+#pc .btn.dark{background:#2a1b4a;color:#fff}
+#pc .btn:disabled{opacity:.6;cursor:default}
+#pc button:focus-visible,#pc a:focus-visible,#pc input:focus-visible,#pc textarea:focus-visible{outline:3px solid #7b5ec7;outline-offset:2px}
+#pc .bar{height:8px;border-radius:99px;background:#e2d9ee;overflow:hidden;margin-bottom:14px}
+#pc .bar i{display:block;height:100%;width:0;background:#3d2a6b;border-radius:99px;transition:width .3s ease}
+#pc .top{display:flex;justify-content:space-between;align-items:center;min-height:28px;margin-bottom:26px;font-size:15px;color:#6f6880}
+#pc .text{background:none;border:0;padding:4px 0;font:600 15px 'Hanken Grotesk',sans-serif;color:#3d2a6b;text-decoration:underline;cursor:pointer}
+#pc .opts{display:grid;gap:12px;margin-top:6px}
+#pc .opt{display:block;width:100%;text-align:left;background:#fff;border:2px solid transparent;border-radius:18px;padding:18px 20px;font:600 17px/1.35 'Hanken Grotesk',sans-serif;color:#211a33;cursor:pointer}
+#pc .opt:hover{border-color:#bca9ea}
+#pc .opt.on{border-color:#3d2a6b;background:#efe7f5}
+#pc label{display:block;font-size:15px;font-weight:600}
+#pc input[type=text],#pc input[type=email],#pc textarea{display:block;width:100%;margin-top:6px;border:1.5px solid #cfc4e0;border-radius:16px;padding:15px 18px;font:500 16px 'Hanken Grotesk',sans-serif;background:#fff;color:#211a33}
+#pc .tick{display:flex;gap:12px;align-items:flex-start;font-weight:500;line-height:1.5;color:#4a4458}
+#pc .tick input{width:20px;height:20px;flex:none;margin:1px 0 0;accent-color:#3d2a6b}
+#pc .fine{font-size:14px;color:#6f6880}
+#pc .fine a{color:#3d2a6b}
+#pc .err{background:#fff;color:#8f1f2d;border-radius:14px;padding:12px 18px;font-size:16px;font-weight:600}
+#pc .trap{position:absolute;left:-9999px}
+#pc .days{display:grid;grid-template-columns:repeat(10,1fr);gap:10px;list-style:none;margin:28px 0;padding:0}
+#pc .days li{aspect-ratio:1;border-radius:16px;background:#e6ddf0;color:#6f6880;display:flex;align-items:center;justify-content:center;font:800 clamp(17px,2vw,24px) 'Bricolage Grotesque',sans-serif}
+#pc .days .done{background:#3d2a6b;color:#fff}
+#pc .days .now{background:#ecb52b;color:#2a1b4a}
+#pc .grid{display:grid;grid-template-columns:1.5fr 1fr;gap:20px;align-items:start}
+#pc .today{background:#2a1b4a;color:#fff;border-radius:28px;padding:clamp(24px,4vw,44px);display:flex;flex-direction:column;align-items:flex-start;gap:18px}
+#pc .today p{color:#e0d7f0;font-size:18px}
+#pc .today .why{color:#f4d27a;font-weight:600}
+#pc .today .tag{color:#f4d27a;font-weight:700;font-size:16px}
+#pc .today textarea{color:#211a33}
+#pc .today .err{color:#8f1f2d;font-size:16px}
+#pc .feel{display:flex;flex-wrap:wrap;gap:10px}
+#pc .feel button{background:transparent;border:1.5px solid rgba(255,255,255,.45);color:#fff;border-radius:999px;padding:12px 18px;font:600 16px 'Hanken Grotesk',sans-serif;cursor:pointer}
+#pc .feel .on{background:#ecb52b;border-color:#ecb52b;color:#2a1b4a}
+#pc .side{background:#fff;border-radius:28px;padding:26px;display:flex;flex-direction:column;gap:16px}
+#pc .side p{font-size:16px}
+#pc .friends{display:flex;gap:8px}
+#pc .friends i{flex:1;height:12px;border-radius:99px;background:#e6ddf0}
+#pc .friends .on{background:#ecb52b}
+#pc .url{background:#f4efe5;border-radius:14px;padding:12px 14px;font-size:14px;word-break:break-all;color:#4a4458}
+#pc .past{margin-top:36px}
+#pc .past ol{list-style:none;margin:14px 0 0;padding:0}
+#pc .past li{display:flex;justify-content:space-between;gap:16px;padding:14px 0;border-bottom:1px solid #e0d8cb;font-size:17px;font-weight:600}
+#pc .past span{color:#2f7a55;font-weight:600;font-size:15px}
+#pc .foot{margin-top:40px}
+@media (max-width:760px){#pc{padding-top:32px}#pc .grid{grid-template-columns:minmax(0,1fr)}#pc .days{grid-template-columns:repeat(5,1fr)}#pc .btn{width:100%}}
+@media (prefers-reduced-motion:reduce){#pc *{transition:none!important}}
+</style>
+
+<div id="pc" data-api="{{ s.api_url | escape }}">
+{%- if s.view == 'start' -%}
+  <div class="wrap">
+    <div data-progress><div class="bar" aria-hidden="true"><i></i></div><div class="top"><span data-count aria-live="polite"></span><button type="button" class="text" data-back hidden>Back</button></div></div>
+    <div data-quiz class="stack"><h1 tabindex="-1" data-question style="font-size:clamp(28px,4.4vw,42px)"></h1><p data-help hidden></p><div class="opts"></div></div>
+    <form data-join class="stack" novalidate hidden>
+      <h1 tabindex="-1">{{ s.join_heading | escape }}</h1>
+      <p>{{ s.join_text | escape }}</p>
+      <label>First name<input type="text" name="first_name" autocomplete="given-name" maxlength="40" required></label>
+      <label>Email<input type="email" name="email" autocomplete="email" maxlength="200" required></label>
+      <div class="trap" aria-hidden="true"><label>Website<input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
+      <label class="tick"><input type="checkbox" name="marketing"><span>{{ s.marketing_text | escape }}</span></label>
+      <p class="err" role="alert" hidden></p>
+      <button class="btn" type="submit">{{ s.join_button | escape }}</button>
+      <p class="fine">We use your answers only to shape your ten days. <a href="/policies/privacy-policy">Privacy policy</a></p>
+    </form>
+    <div data-sent class="stack" hidden>
+      <h1 tabindex="-1">Check your inbox</h1>
+      <p>We sent a link to <strong data-to></strong>. Tap it to confirm your email and open Day 1. It can take a minute, so look in spam or promotions too.</p>
+      <p class="fine">Wrong address? <button type="button" class="text" data-again>Go back and fix it</button></p>
+    </div>
+  </div>
+{%- else -%}
+  <div class="wrap" data-gate>
+    <div data-loading><p>Opening your challenge...</p></div>
+    <div data-confirm class="stack" hidden>
+      <h1 tabindex="-1">Your ten days are ready.</h1>
+      <p>Tap below to confirm it is you and open your challenge.</p>
+      <p class="err" role="alert" hidden></p>
+      <div><button type="button" class="btn" data-go>Open my challenge</button></div>
+    </div>
+    <form data-signin class="stack" novalidate hidden>
+      <h1 tabindex="-1">Welcome back</h1>
+      <p data-signin-note>Enter the email you joined with and we will send you a fresh link.</p>
+      <label>Email<input type="email" name="email" autocomplete="email" maxlength="200" required></label>
+      <p class="err" role="alert" hidden></p>
+      <div><button class="btn" type="submit">Email me my link</button></div>
+      <p class="fine">New here? <a href="/pages/challenge-start">Start your 10 days</a></p>
+    </form>
+  </div>
+  <div class="wrap wide" data-app hidden>
+    <h1 tabindex="-1" data-hello></h1>
+    <ol class="days" aria-label="Your ten days"></ol>
+    <div class="grid">
+      <div class="today" data-today></div>
+      <div class="side">
+        <h3>{{ s.invite_heading | escape }}</h3>
+        <p>{{ s.invite_text | escape }}</p>
+        <div class="friends" aria-hidden="true"></div>
+        <p data-friends></p>
+        <div class="url" data-url></div>
+        <button type="button" class="btn dark" data-share>Share my link</button>
+      </div>
+    </div>
+    <div class="past" data-past hidden><h3>What you have done</h3><ol></ol></div>
+    <p class="fine foot"><span data-doctor hidden>Based on your answers, please talk with your doctor before changing your routine. </span>These are everyday wellness habits, not medical advice. Stop anything that does not feel right. <button type="button" class="text" data-out>Sign out</button></p>
+  </div>
+{%- endif -%}
+</div>
+
+<script>
+(function(){
+  var root=document.getElementById('pc'); if(!root) return;
+  var API=(root.getAttribute('data-api')||'').replace(/\/$/,'');
+  function $(q){return root.querySelector(q);}
+  function el(tag,cls,text){var n=document.createElement(tag); if(cls)n.className=cls; if(text!=null)n.textContent=text; return n;}
+  var store={get:function(k){try{return localStorage.getItem(k);}catch(e){return null;}},set:function(k,v){try{localStorage.setItem(k,v);}catch(e){}},del:function(k){try{localStorage.removeItem(k);}catch(e){}}};
+  function call(path,body,session){
+    var h={}; if(body)h['Content-Type']='application/json'; if(session)h.Authorization='Bearer '+session;
+    return fetch(API+path,{method:body?'POST':'GET',headers:h,body:body?JSON.stringify(body):undefined}).then(function(r){
+      return r.json().catch(function(){return {};}).then(function(j){ if(!r.ok){var e=new Error(j.error||'Something went wrong. Please try again.'); e.status=r.status; throw e;} return j; });
+    },function(){throw new Error('We could not connect. Please check your internet and try again.');});
+  }
+  function fail(box,msg){box.textContent=msg||''; box.hidden=!msg;}
+  function show(node){node.hidden=false; var h=node.querySelector('h1'); if(h)h.focus({preventScroll:true}); if(root.getBoundingClientRect().top<0)root.scrollIntoView();}
+
+  /* ---------- questions and sign up ---------- */
+  function start(){
+    var Q=[
+      ['goal','What do you want more of?','',[['energy','Energy'],['sleep','Better sleep'],['stress','Less stress'],['focus','Focus'],['body','Feeling good in my body']]],
+      ['energy','How is your energy most afternoons?','',[['great','Pretty steady'],['dips','It dips, then comes back'],['drained','I am running on empty']]],
+      ['sleep','How much do you usually sleep?','',[['under6','Less than 6 hours'],['6to7','6 to 7 hours'],['over7','More than 7 hours']]],
+      ['stress','How has stress been lately?','',[['low','Mostly calm'],['some','Some days are a lot'],['high','It is there most of the time']]],
+      ['move','How often do you move on purpose?','A walk counts.',[['rarely','Rarely'],['sometimes','A few times a week'],['often','Most days']]],
+      ['water','How much water do you drink?','',[['little','I often forget'],['some','Some, could be better'],['plenty','Plenty']]],
+      ['breakfast','What does breakfast look like?','',[['skip','I usually skip it'],['sweet','Something quick or sweet'],['solid','A proper meal']]],
+      ['screens','Is your phone the last thing you see at night?','',[['always','Almost always'],['sometimes','Sometimes'],['rarely','Rarely']]],
+      ['block','What usually gets in the way of new habits?','',[['time','Not enough time'],['motivation','I lose motivation'],['tired','I am too tired'],['unsure','I do not know where to start']]],
+      ['doctor','Should you check with a doctor before changing your routine?','For example if you are pregnant, take medication or have a health condition. You do not need to tell us which.',[['yes','Yes'],['no','No'],['unsure','I am not sure']]]
+    ];
+    var A={},i=0,params=new URLSearchParams(location.search);
+    try{A=JSON.parse(sessionStorage.getItem('pc_answers'))||{};}catch(e){}
+    var ref=params.get('ref'); if(ref&&/^[a-z0-9]{8}$/.test(ref))store.set('pc_ref',ref);
+    var goal=params.get('goal'); if(goal&&Q[0][3].some(function(o){return o[0]===goal;})){A.goal=goal;i=1;}
+    var quiz=$('[data-quiz]'),join=$('[data-join]'),sent=$('[data-sent]'),back=$('[data-back]'),box=$('.opts'),bar=$('.bar i'),count=$('[data-count]'),err=join.querySelector('.err');
+    function draw(first){
+      var done=i>=Q.length;
+      quiz.hidden=done; join.hidden=!done; sent.hidden=true; $('[data-progress]').hidden=false;
+      bar.style.width=(i/Q.length*100)+'%'; back.hidden=i===0;
+      count.textContent=done?'Last step':'Question '+(i+1)+' of '+Q.length;
+      if(done){show(join);return;}
+      var q=Q[i]; $('[data-question]').textContent=q[1];
+      var help=$('[data-help]'); help.textContent=q[2]; help.hidden=!q[2];
+      box.textContent='';
+      q[3].forEach(function(o){
+        var b=el('button','opt'+(A[q[0]]===o[0]?' on':''),o[1]); b.type='button'; b.setAttribute('aria-pressed',A[q[0]]===o[0]);
+        b.addEventListener('click',function(){
+          if(box.dataset.busy)return; box.dataset.busy='1';
+          A[q[0]]=o[0]; try{sessionStorage.setItem('pc_answers',JSON.stringify(A));}catch(e){}
+          box.querySelectorAll('.opt').forEach(function(x){x.classList.toggle('on',x===b);});
+          setTimeout(function(){delete box.dataset.busy;i++;draw();},180);
+        });
+        box.appendChild(b);
+      });
+      if(!first)show(quiz);
+    }
+    back.addEventListener('click',function(){i--;draw();});
+    $('[data-again]').addEventListener('click',function(){i=Q.length;draw();});
+    join.addEventListener('submit',function(e){
+      e.preventDefault(); fail(err);
+      var missing=Q.findIndex(function(q){return !A[q[0]];}); if(missing>-1){i=missing;draw();return;}
+      var f=join.elements,btn=join.querySelector('.btn');
+      if(!f.first_name.value.trim()){fail(err,'Please add your first name.');f.first_name.focus();return;}
+      if(!f.email.checkValidity()){fail(err,'Please check your email address.');f.email.focus();return;}
+      var zone=''; try{zone=Intl.DateTimeFormat().resolvedOptions().timeZone;}catch(x){}
+      btn.disabled=true;
+      call('/register',{first_name:f.first_name.value,email:f.email.value,website:f.website.value,marketing:f.marketing.checked,answers:A,timezone:zone,ref:store.get('pc_ref')||''})
+        .then(function(){ $('[data-to]').textContent=f.email.value.trim(); join.hidden=true; $('[data-progress]').hidden=true; show(sent); })
+        .catch(function(x){fail(err,x.message);})
+        .then(function(){btn.disabled=false;});
+    });
+    draw(true);
+  }
+
+  /* ---------- personal dashboard ---------- */
+  function dashboard(){
+    var gate=$('[data-gate]'),app=$('[data-app]'),loading=$('[data-loading]'),conf=$('[data-confirm]'),sign=$('[data-signin]');
+    var GUIDES={{ s.rewards_url | json }};
+    var url='';
+    function signin(note){loading.hidden=true;conf.hidden=true;app.hidden=true;gate.hidden=false;if(note)$('[data-signin-note]').textContent=note;show(sign);}
+    function load(){
+      var t=store.get('pc_session'); if(!t){signin();return;}
+      call('/me',null,t).then(draw).catch(function(e){
+        if(e.status===401){store.del('pc_session');signin();return;}
+        loading.textContent=''; loading.appendChild(el('p','err',e.message));
+      });
+    }
+    function draw(d){
+      gate.hidden=true; app.hidden=false; url=d.invite_url;
+      var day=d.days_done+1;
+      $('[data-hello]').textContent=d.finished?'You did it, '+d.first_name+'.':(d.days_done===0?'Welcome, '+d.first_name+'.':'Good to see you, '+d.first_name+'.');
+      var list=$('.days'); list.textContent='';
+      for(var n=1;n<=10;n++){var c=n<=d.days_done?'done':(n===day&&!d.done_today?'now':''); var li=el('li',c,n); li.setAttribute('aria-label','Day '+n+(c==='done'?', done':c==='now'?', today':'')); list.appendChild(li);}
+      today(d,day);
+      var fr=$('.friends'); fr.textContent=''; for(var k=0;k<d.friends_needed;k++)fr.appendChild(el('i',k<d.friends_finished?'on':''));
+      $('[data-friends]').textContent=d.friends_finished>=d.friends_needed?'Five friends finished. We will be in touch about your credit.':d.friends_finished+' of '+d.friends_needed+' finished. '+d.friends_joined+(d.friends_joined===1?' friend has joined.':' friends have joined.');
+      $('[data-url]').textContent=url;
+      $('[data-doctor]').hidden=!d.see_doctor;
+      var past=$('[data-past]'),ol=past.querySelector('ol'); ol.textContent=''; past.hidden=!d.days_done;
+      d.plan.slice(0,d.days_done).forEach(function(p){var li=el('li','',p.title);li.appendChild(el('span','','Done'));ol.appendChild(li);});
+    }
+    function today(d,day){
+      var box=$('[data-today]'); box.textContent='';
+      if(d.finished){
+        box.appendChild(el('h2','','Ten good days. All yours.'));
+        if(GUIDES){box.appendChild(el('p','','Your fitness plan, nutrition guide and supplement guidance are ready for you.'));var a=el('a','btn','Open my rewards');a.href=GUIDES;box.appendChild(a);}
+        else box.appendChild(el('p','','Your rewards are being put together. We will email you when they are ready.'));
+        return;
+      }
+      if(d.done_today){
+        box.appendChild(el('h2','','Day '+d.days_done+' is done.'));
+        box.appendChild(el('p','','Nice work. Tomorrow is '+d.plan[day-1].title.charAt(0).toLowerCase()+d.plan[day-1].title.slice(1)+'. Come back when you are ready. If you miss a day, you pick up right here.'));
+        return;
+      }
+      var p=d.plan[day-1];
+      box.appendChild(el('span','tag','Day '+day+' of 10')); box.appendChild(el('h2','',p.title)); box.appendChild(el('p','',p.how));
+      if(p.why)box.appendChild(el('p','why',p.why));
+      var body={day:day},note;
+      if(day===10){
+        box.appendChild(el('p','','Before you finish, how do you feel compared to Day 1?'));
+        var f=el('div','feel'); [['1','Worse'],['2','A bit worse'],['3','The same'],['4','Better'],['5','Much better']].forEach(function(o){
+          var b=el('button','',o[1]); b.type='button'; b.setAttribute('aria-pressed','false');
+          b.addEventListener('click',function(){body.feeling=Number(o[0]);f.querySelectorAll('button').forEach(function(x){x.classList.toggle('on',x===b);x.setAttribute('aria-pressed',x===b);});}); f.appendChild(b);});
+        box.appendChild(f);
+        var l=el('label','','What will you keep doing? (optional)'); l.style.width='100%'; note=el('textarea'); note.rows=3; note.maxLength=1000; l.appendChild(note); box.appendChild(l);
+      }
+      var err=el('p','err'); err.setAttribute('role','alert'); err.hidden=true; box.appendChild(err);
+      var btn=el('button','btn',day===10?'Finish my 10 days':'I did it'); btn.type='button'; box.appendChild(btn);
+      btn.addEventListener('click',function(){
+        fail(err); if(day===10&&!body.feeling){fail(err,'Pick how you feel to finish.');return;}
+        if(note)body.note=note.value; btn.disabled=true;
+        call('/checkin',body,store.get('pc_session')).then(function(x){draw(x);$('[data-hello]').focus({preventScroll:true});}).catch(function(e){
+          if(e.status===401){store.del('pc_session');signin();return;} btn.disabled=false; fail(err,e.message);});
+      });
+    }
+    var token=(location.hash.match(/^#t=([\w-]{43})$/)||[])[1];
+    if(token){
+      history.replaceState(null,'',location.pathname);
+      loading.hidden=true; show(conf);
+      $('[data-go]').addEventListener('click',function(){
+        var b=this; b.disabled=true;
+        call('/confirm',{token:token}).then(function(r){store.set('pc_session',r.session);conf.hidden=true;loading.hidden=false;load();}).catch(function(e){
+          if(e.status===410||e.status===400){ if(store.get('pc_session')){conf.hidden=true;loading.hidden=false;load();} else signin('That link has expired or was already used. Enter your email and we will send a new one.'); return; }
+          b.disabled=false; fail(conf.querySelector('.err'),e.message);});
+      });
+    } else load();
+    sign.addEventListener('submit',function(e){
+      e.preventDefault(); var err=sign.querySelector('.err'),btn=sign.querySelector('.btn'),f=sign.elements.email; fail(err);
+      if(!f.checkValidity()){fail(err,'Please check your email address.');f.focus();return;}
+      btn.disabled=true;
+      call('/link',{email:f.value}).then(function(){$('[data-signin-note]').textContent='If that email has joined, a new link is on its way. Please check your inbox and spam.';show(sign);}).catch(function(x){fail(err,x.message);}).then(function(){btn.disabled=false;});
+    });
+    $('[data-out]').addEventListener('click',function(){store.del('pc_session');signin();});
+    $('[data-share]').addEventListener('click',function(){
+      var b=this,label='Share my link';
+      if(navigator.share){navigator.share({title:'The Peremis 10 Day Reset',text:{{ s.share_text | json }},url:url}).catch(function(){});return;}
+      function told(t){b.textContent=t;setTimeout(function(){b.textContent=label;},2200);}
+      if(navigator.clipboard)navigator.clipboard.writeText(url).then(function(){told('Link copied');},function(){told('Copy the link above');}); else told('Copy the link above');
+    });
+  }
+  if($('[data-quiz]'))start(); else dashboard();
+})();
+</script>
+
+{% schema %}
+{
+  "name": "Challenge app",
+  "tag": "div",
+  "settings": [
+    {"type":"select","id":"view","label":"Page","options":[{"value":"start","label":"Questions and sign up"},{"value":"dashboard","label":"Personal dashboard"}],"default":"start"},
+    {"type":"text","id":"api_url","label":"Service address","info":"Do not change this unless you are told to."},
+    {"type":"header","content":"Sign up"},
+    {"type":"text","id":"join_heading","label":"Heading","default":"Your ten days are ready."},
+    {"type":"textarea","id":"join_text","label":"Text","default":"Tell us where to send them. We will email you a link to confirm it is you."},
+    {"type":"text","id":"join_button","label":"Button","default":"Send me Day 1"},
+    {"type":"textarea","id":"marketing_text","label":"Optional email consent","default":"Also send me wellness tips and offers from Peremis. This is optional and I can unsubscribe anytime."},
+    {"type":"header","content":"Dashboard"},
+    {"type":"text","id":"invite_heading","label":"Invite heading","default":"Bring your people"},
+    {"type":"textarea","id":"invite_text","label":"Invite text","default":"When five friends join with your link and finish all ten days, you get $50 in store credit."},
+    {"type":"text","id":"share_text","label":"Message when sharing","default":"I am doing ten small habits in ten days. Want to do it with me?"},
+    {"type":"url","id":"rewards_url","label":"Rewards page","info":"People who finish see a note that rewards are coming until you add this."}
+  ]
+}
+{% endschema %}
