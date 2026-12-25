@@ -1,5 +1,5 @@
 import { googleRequest, type GoogleAuth } from "./google-auth";
-import { addDays, listDates, pctChange, toIso, todayUtc } from "./dates";
+import { addDays, coversStart, listDates, pctChange, toIso, todayUtc } from "./dates";
 import type { DateRange, Delta, GscData, GscFresh, PeriodRanges } from "./types";
 
 interface GscRow {
@@ -69,7 +69,7 @@ export async function fetchGsc(auth: GoogleAuth, site: string, ranges: PeriodRan
       return [] as GscRow[];
     });
 
-  const [[cur], [prev], daily, queries, pages, hourly, deviceRows, appearanceRows] = await Promise.all([
+  const [[cur], [prev], daily, queries, pages, hourly, deviceRows, appearanceRows, before] = await Promise.all([
     query(ranges.current, []),
     query(ranges.previous, []),
     query(ranges.current, ["date"], 500),
@@ -78,11 +78,16 @@ export async function fetchGsc(auth: GoogleAuth, site: string, ranges: PeriodRan
     freshRows,
     extra(["device"]),
     extra(["searchAppearance"]),
+    query(ranges.previous, ["date"], 500).then(
+      (rows) => coversStart(rows.map((r) => r.keys![0]).sort()[0], ranges.previous.start),
+      () => undefined
+    ),
   ]);
 
   const dailyMap = new Map(daily.map((r) => [r.keys![0], r]));
 
   return {
+    comparable: before,
     totals: {
       clicks: delta(cur?.clicks ?? 0, prev?.clicks ?? 0),
       impressions: delta(cur?.impressions ?? 0, prev?.impressions ?? 0),

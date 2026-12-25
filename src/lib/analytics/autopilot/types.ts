@@ -26,6 +26,9 @@ export interface AutopilotChange {
   targetId: string | null;
   /** Written for a site the app edits, waiting for the owner's approval to go live (no second AI checked it). */
   awaiting?: boolean;
+  /** When it was undone, and whether the owner has to put the old text back by hand (a site the app can't edit). */
+  undoneAt?: string | null;
+  byHand?: boolean;
 }
 
 export interface AutopilotRun {

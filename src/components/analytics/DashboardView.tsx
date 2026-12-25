@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { RANGE_OPTIONS } from "@/lib/analytics/dates";
 import type { IntegrationInfo, OverviewResponse, RangeKey } from "@/lib/analytics/types";
 import { DonutChart } from "./DonutChart";
@@ -14,25 +14,16 @@ import { KeywordResearch } from "./KeywordResearch";
 import { Onboarding } from "./Onboarding";
 import { SignInScreen } from "./SignIn";
 import { ConnectButton, SettingsPanel, SetupSteps, TeamInvites } from "./SettingsPanel";
-import { NAV_SIMPLE, Sidebar } from "./Sidebar";
-import { Home, type SimplePage } from "./Home";
+import { NAV_SIMPLE, Sidebar, type SimplePage } from "./Sidebar";
+import { ApiKeys } from "./ApiKeys";
+import { SimpleScreen } from "./SimpleScreen";
 import { clearApiCache, keptOwner, setKeptOwner } from "./seo-ui";
 import { setMemberSession } from "./team-role";
 import { isEmbedded } from "./embedded-client";
 
 import { Backlinks } from "./Backlinks";
 import { Scorecard } from "./Scorecard";
-import { WeeklyReport } from "./WeeklyReport";
 import { BusinessProfile } from "./BusinessProfile";
-import { ShareKits } from "./ShareKits";
-import { SocialAgent } from "./SocialAgent";
-import { Outreach } from "./Outreach";
-import { Creators } from "./Creators";
-import { StoreAudit } from "./StoreAudit";
-import { Conversion } from "./Conversion";
-import { Crm } from "./Crm";
-import { Newsletter } from "./Newsletter";
-import { Leads } from "./Leads";
 import { Speed } from "./Speed";
 import { ExpertReview } from "./ExpertReview";
 import { SiteAuthority } from "./KeywordResearch";
@@ -46,15 +37,13 @@ const RANGE_STORAGE_KEY = "insights.range";
 const MODE_STORAGE_KEY = "insights.view";
 const SEEN_STORAGE_KEY = "insights.seen";
 
-type AdvTab = "overview" | "search" | "visitors" | "sales" | "autopilot" | "outreach";
+type AdvTab = "overview" | "search" | "visitors" | "autopilot";
 
 const ADV_TABS: { id: AdvTab; label: string }[] = [
   { id: "overview", label: "Overview" },
   { id: "search", label: "Search" },
   { id: "visitors", label: "Visitors" },
-  { id: "sales", label: "Sales" },
   { id: "autopilot", label: "Autopilot" },
-  { id: "outreach", label: "Outreach" },
 ];
 
 /** Which tab holds each menu item's card. */
@@ -77,18 +66,20 @@ export function DashboardView() {
   const [active, setActive] = useState("overview");
   const [tab, setTab] = useState<AdvTab>("overview");
   const show = (t: AdvTab) => (tab === t ? "" : "hidden");
-  // Simple (the default): a home screen and six places. Advanced: every section on one page.
+  // Simple (the default): one page, with the other pages in the side menu. Advanced: every section.
   const [mode, setMode] = useState<"simple" | "advanced">("simple");
-  const [page, setPage] = useState<SimplePage>("home");
+  const [page, setPage] = useState<SimplePage>("today");
   // Pages stay mounted once opened, so going back to one shows it right away with its data, no reload.
-  const [opened, setOpened] = useState<Set<SimplePage>>(() => new Set(["home"]));
+  const [opened, setOpened] = useState<Set<SimplePage>>(() => new Set(["today"]));
   useEffect(() => setOpened((cur) => (cur.has(page) ? cur : new Set(cur).add(page))), [page]);
   // Once Home has its numbers, the other pages load quietly in the background, so every menu opens right away.
   // Keywords is left to load when opened: it asks Keyword Planner and Google page one, which cost lookups.
-  const homeReady = Boolean(data) && !loading;
+  // The one page Simple screen loads only what it shows.
+  const today = mode === "simple" && page === "today";
+  const homeReady = Boolean(data) && !loading && !today;
   useEffect(() => {
     if (!homeReady) return;
-    const t = setTimeout(() => setOpened((cur) => new Set<SimplePage>([...cur, "content", "backlinks", "outreach", "report", "settings"])), 800);
+    const t = setTimeout(() => setOpened((cur) => new Set<SimplePage>([...cur, "content", "backlinks", "settings"])), 800);
     return () => clearTimeout(t);
   }, [homeReady]);
   const keep = (p: SimplePage) => opened.has(p) || page === p;
@@ -140,7 +131,10 @@ export function DashboardView() {
     }
   }, []);
 
+  // Several requests can be on their way at once (another range, a property just changed): only the newest one counts.
+  const newest = useRef(0);
   const load = useCallback(async (key: RangeKey, refresh = false) => {
+    const mine = ++newest.current;
     // This tab's last numbers show at once; the new ones replace them quietly when they arrive.
     const keptKey = `dp:overview:${key}`;
     let shown = false;
@@ -176,6 +170,7 @@ export function DashboardView() {
       if (keptOwner() !== who) clearApiCache();
       if (!isEmbedded()) setKeptOwner(who);
       setMemberSession(body.account?.role === "member");
+      if (newest.current !== mine) return;
       setData(body);
       try {
         if (!isEmbedded()) sessionStorage.setItem(keptKey, JSON.stringify({ at: Date.now(), data: body }));
@@ -183,15 +178,16 @@ export function DashboardView() {
         /* storage full or blocked */
       }
     } catch (err) {
-      setFailed(err instanceof Error ? err.message : "Something went wrong");
+      if (newest.current === mine) setFailed(err instanceof Error ? err.message : "Something went wrong");
     } finally {
-      setLoading(false);
+      if (newest.current === mine) setLoading(false);
     }
   }, []);
 
+  const shownRange: RangeKey = today ? "28d" : range;
   useEffect(() => {
-    load(range);
-  }, [range, load]);
+    load(shownRange);
+  }, [shownRange, load]);
 
   function changeRange(key: RangeKey) {
     setRange(key);
@@ -204,6 +200,7 @@ export function DashboardView() {
 
   function changeMode(m: "simple" | "advanced") {
     setMode(m);
+    if (m === "simple") setPage("today");
     try {
       localStorage.setItem(MODE_STORAGE_KEY, m);
     } catch {
@@ -239,23 +236,99 @@ export function DashboardView() {
   const usingDemo = ga?.status === "demo" || gsc?.status === "demo";
   const connection = data?.connection;
 
+  // What a new or returning owner may need on any screen: the result of a sign in, setup steps, connecting Google.
+  const shared = (
+    <>
+      {notice && (
+        <div
+          className={`mt-6 flex items-center justify-between gap-3 rounded-xl border p-4 text-sm ${
+            notice.tone === "good" ? "border-dash-up/30 bg-dash-up/5" : "border-dash-down/30 bg-dash-down/5"
+          }`}
+          role="status"
+        >
+          <span>{notice.text}</span>
+          <button onClick={() => setNotice(null)} className="text-dash-muted" aria-label="Dismiss">
+            <CloseIcon className="h-4 w-4" />
+          </button>
+        </div>
+      )}
+
+      <Onboarding
+        simple={mode === "simple"}
+        brief={today}
+        onOpenSettings={() => setSettingsOpen(true)}
+        onChanged={() => load(shownRange, true)}
+        onPreview={showFirstChange}
+      />
+
+      {usingDemo && (
+        <div className="mt-6 rounded-2xl border border-[#E7D3B4] bg-[#FBF1E1] p-4 text-sm">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="flex items-center gap-2 text-dash-ink">
+              <InfoIcon className="h-5 w-5 shrink-0 text-dash-copper" />
+              Connect your Google account to see your numbers here.
+            </p>
+            {connection?.oauthAvailable ? (
+              <ConnectButton />
+            ) : (
+              <button onClick={() => setShowSetup((s) => !s)} className="font-semibold text-dash-green hover:underline">
+                {showSetup ? "Hide steps" : "How to connect"}
+              </button>
+            )}
+          </div>
+          {showSetup && !connection?.oauthAvailable && (
+            <div className="mt-4">
+              <SetupSteps redirectUri={connection?.redirectUri} canSaveClient={connection?.canSaveClient} />
+              {connection?.canSaveClient && (
+                <button onClick={() => setSettingsOpen(true)} className="mt-3 font-semibold text-dash-green hover:underline">
+                  Open Settings to paste your credentials
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+    </>
+  );
+  const settingsPanel = settingsOpen && (
+    <SettingsPanel
+      connection={connection}
+      account={data?.account}
+      onClose={() => setSettingsOpen(false)}
+      onChanged={() => load(shownRange, true)}
+    />
+  );
+
   return (
-    <div className="min-h-screen bg-dash-bg font-dash text-dash-ink">
+    <>
+    <div className="font-dash">
       <Sidebar
-        items={mode === "simple" ? NAV_SIMPLE : undefined}
+        items={mode === "simple" ? NAV_SIMPLE.filter((n) => n.id !== "keys" || data?.account?.admin) : undefined}
         active={mode === "simple" ? page : active}
         onNavigate={mode === "simple" ? (id) => go(id as SimplePage) : navigate}
-        integrations={data?.integrations ?? []}
+        integrations={mode === "simple" ? [] : data?.integrations ?? []}
         open={menuOpen}
         onClose={() => setMenuOpen(false)}
         email={data?.account?.email}
         company={data?.account?.company}
       />
-
+    </div>
+    {today && (
+      <div className="font-dash text-dash-ink lg:pl-64">
+        <ErrorBoundary where="today">
+          <SimpleScreen data={data} loading={loading} failed={failed} onGo={go} onMenu={() => setMenuOpen(true)} onSettings={() => setSettingsOpen(true)} onRetry={() => load("28d", true)}>
+            {data?.account && !isEmbedded() && <TeamInvites />}
+            {shared}
+          </SimpleScreen>
+        </ErrorBoundary>
+      </div>
+    )}
+    {/* Hidden, not removed, behind the dashboard: half written work on another page is still there on the way back. */}
+    <div hidden={today} className="min-h-screen bg-dash-bg font-dash text-dash-ink">
       <main className="lg:pl-64">
         <div className="mx-auto max-w-[1400px] px-4 pb-16 pt-5 sm:px-8">
           {/* An invite to join another business, waiting for this person to accept. */}
-          {data?.account && !isEmbedded() && <TeamInvites />}
+          {!today && data?.account && !isEmbedded() && <TeamInvites />}
           {/* Header */}
           <header id="overview" className="scroll-mt-6">
             <div className="mb-4 flex items-center justify-between lg:hidden">
@@ -271,12 +344,12 @@ export function DashboardView() {
 
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div>
-                <h1 className="text-3xl font-bold tracking-tight text-dash-ink sm:text-4xl">{mode === "simple" && page !== "home" ? SIMPLE_TITLE[page] : usingDemo || !returning ? "Welcome! 👋" : "Welcome back! 👋"}</h1>
+                <h1 className="text-3xl font-bold tracking-tight text-dash-ink sm:text-4xl">{mode === "simple" ? SIMPLE_TITLE[page] : usingDemo || !returning ? "Welcome! 👋" : "Welcome back! 👋"}</h1>
                 <p className="mt-1 text-dash-muted">
                   {mode === "simple" ? SIMPLE_SUB[page] : "Your website performance from Google Analytics and Search Console in one place."}
                 </p>
               </div>
-              <div className="flex flex-wrap items-center gap-2">
+              <div hidden={mode === "simple" && page === "keys"} className="flex flex-wrap items-center gap-2 [&[hidden]]:hidden">
                 <div className="flex rounded-xl border border-dash-line bg-white p-0.5 text-sm font-medium" role="tablist" aria-label="View">
                   {(["simple", "advanced"] as const).map((m) => (
                     <button
@@ -316,7 +389,7 @@ export function DashboardView() {
                   ))}
                 </select>
                 <button
-                  onClick={() => load(range, true)}
+                  onClick={() => load(shownRange, true)}
                   disabled={loading}
                   className="flex items-center gap-2 rounded-xl bg-gradient-to-b from-[#239B48] to-[#1B7A39] px-5 py-2.5 text-sm font-semibold text-white shadow transition hover:from-[#1E8A40] disabled:opacity-60"
                 >
@@ -325,7 +398,7 @@ export function DashboardView() {
                 </button>
               </div>
             </div>
-            {data && (
+            {data && !(mode === "simple" && page === "keys") && (
               <p className="mt-3 text-xs text-dash-muted">
                 {ga && <>Analytics: {formatRange(ga.range)}</>}
                 {gsc && <> · Search Console: {formatRange(gsc.range)}</>}
@@ -341,82 +414,10 @@ export function DashboardView() {
             </div>
           )}
 
-          {notice && (
-            <div
-              className={`mt-6 flex items-center justify-between gap-3 rounded-xl border p-4 text-sm ${
-                notice.tone === "good" ? "border-dash-up/30 bg-dash-up/5" : "border-dash-down/30 bg-dash-down/5"
-              }`}
-              role="status"
-            >
-              <span>{notice.text}</span>
-              <button onClick={() => setNotice(null)} className="text-dash-muted" aria-label="Dismiss">
-                <CloseIcon className="h-4 w-4" />
-              </button>
-            </div>
-          )}
-
-          <Onboarding
-            simple={mode === "simple"}
-            onOpenSettings={() => setSettingsOpen(true)}
-            onChanged={() => load(range, true)}
-            onPreview={showFirstChange}
-          />
-
-          {usingDemo && (
-            <div className="mt-6 rounded-2xl border border-[#E7D3B4] bg-[#FBF1E1] p-4 text-sm">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <p className="flex items-center gap-2 text-dash-ink">
-                  <InfoIcon className="h-5 w-5 shrink-0 text-dash-copper" />
-                  Connect your Google account to see your numbers here.
-                </p>
-                {connection?.oauthAvailable ? (
-                  <ConnectButton />
-                ) : (
-                  <button onClick={() => setShowSetup((s) => !s)} className="font-semibold text-dash-green hover:underline">
-                    {showSetup ? "Hide steps" : "How to connect"}
-                  </button>
-                )}
-              </div>
-              {showSetup && !connection?.oauthAvailable && (
-                <div className="mt-4">
-                  <SetupSteps redirectUri={connection?.redirectUri} canSaveClient={connection?.canSaveClient} />
-                  {connection?.canSaveClient && (
-                    <button onClick={() => setSettingsOpen(true)} className="mt-3 font-semibold text-dash-green hover:underline">
-                      Open Settings to paste your credentials
-                    </button>
-                  )}
-                </div>
-              )}
-            </div>
-          )}
+          {!today && shared}
 
           {mode === "simple" && (
             <>
-              {keep("home") && (
-                <div hidden={page !== "home"}>
-                  <ErrorBoundary where="home">
-                  <Home data={data} loading={loading} onGo={go} />
-                  <StoreAudit />
-                  <Leads />
-                  <Conversion />
-                  <Speed />
-                  </ErrorBoundary>
-                </div>
-              )}
-              {keep("crm") && (
-                <div hidden={page !== "crm"}>
-                  <ErrorBoundary where="crm">
-                  <Crm active={page === "crm"} />
-                  </ErrorBoundary>
-                </div>
-              )}
-              {keep("newsletter") && (
-                <div hidden={page !== "newsletter"}>
-                  <ErrorBoundary where="newsletter">
-                  <Newsletter active={page === "newsletter"} />
-                  </ErrorBoundary>
-                </div>
-              )}
               {keep("keywords") && (
                 <div hidden={page !== "keywords"}>
                   <ErrorBoundary where="keywords">
@@ -426,7 +427,7 @@ export function DashboardView() {
                     connection={connection}
                     searchQueries={gsc?.data?.topQueries.map((q) => q.query) ?? []}
                     range={range}
-                    onChanged={() => load(range, true)}
+                    onChanged={() => load(shownRange, true)}
                   />
                   </ErrorBoundary>
                 </div>
@@ -441,9 +442,6 @@ export function DashboardView() {
                     autoPreview={previewRequested}
                     onAutoPreviewDone={() => setPreviewRequested(false)}
                   />
-                  <ShareKits />
-                  <SocialAgent />
-                  <Creators />
                   <ExpertReview />
                   </ErrorBoundary>
                 </div>
@@ -459,13 +457,10 @@ export function DashboardView() {
                   </ErrorBoundary>
                 </div>
               )}
-              {keep("outreach") && (
-                <div hidden={page !== "outreach"}>
-                  <ErrorBoundary where="outreach">
-                  {/* Simple: only the journalist list. */}
-                  <Outreach />
-                  </ErrorBoundary>
-                </div>
+              {page === "keys" && data?.account?.admin && (
+                <ErrorBoundary where="keys">
+                  <ApiKeys onConnectClaude={() => setSettingsOpen(true)} />
+                </ErrorBoundary>
               )}
               {keep("settings") && (
                 <div hidden={page !== "settings"}>
@@ -476,13 +471,6 @@ export function DashboardView() {
                     admin={data?.account?.admin ?? false}
                     onSetup={(id) => (id === "keywords" ? go("keywords") : setSettingsOpen(true))}
                   />
-                  </ErrorBoundary>
-                </div>
-              )}
-              {keep("report") && (
-                <div hidden={page !== "report"}>
-                  <ErrorBoundary where="report">
-                  <WeeklyReport auto />
                   </ErrorBoundary>
                 </div>
               )}
@@ -510,10 +498,6 @@ export function DashboardView() {
           </div>
           <div className={show("overview")}>
           <Scorecard />
-          <WeeklyReport />
-          <StoreAudit advanced />
-          <Leads />
-          <Conversion />
           <Speed />
           </div>
           {/* KPI row */}
@@ -690,26 +674,6 @@ export function DashboardView() {
               <QueriesCard data={gsc?.data ?? null} openUrl={gsc?.openUrl} loading={loading} />
             </div>
 
-            {ga?.data?.searchLandingPages && (
-              <Card id="search-landing" className={`lg:col-span-2 ${show("sales")}`}>
-                <CardHeader title="Where Google visitors land" href={ga.openUrl} linkLabel="Open GA" />
-                <Table
-                  head={["Page", "Visits", "Key actions", "Sales", "Revenue"]}
-                  rows={ga.data.searchLandingPages.map((p) => ({
-                    cells: [
-                      p.path,
-                      formatNumber(p.sessions),
-                      formatNumber(p.keyEvents),
-                      formatNumber(p.orders),
-                      new Intl.NumberFormat(undefined, { style: "currency", currency: ga.data?.organicSales?.currency || "USD", maximumFractionDigits: 0 }).format(p.revenue),
-                    ],
-                    values: [p.path, p.sessions, p.keyEvents, p.orders, p.revenue],
-                  }))}
-                  empty="No visits from Google search in this period yet."
-                />
-              </Card>
-            )}
-
             {ga?.data && (ga.data.devices || ga.data.countries || ga.data.visitorTypes) && (
               <Card id="who-visits" className={`lg:col-span-2 ${show("visitors")}`}>
                 <CardHeader title="Who visits" href={ga.openUrl} linkLabel="Open GA" />
@@ -736,41 +700,6 @@ export function DashboardView() {
               </Card>
             )}
 
-            {!ga?.data?.searchLandingPages && !ga?.data?.funnel && (
-              <Card className={`lg:col-span-2 ${show("sales")}`}>
-                <CardHeader title="Sales" />
-                <p className="text-sm text-dash-muted">
-                  {loading && !data ? "Loading..." : "Sales show here once Google Analytics is connected and reports visits from Google search."}
-                </p>
-              </Card>
-            )}
-
-            {ga?.data?.funnel && (
-              <Card id="shopping-steps" className={`lg:col-span-2 ${show("sales")}`}>
-                <CardHeader title="Shopping steps" href={ga.openUrl} linkLabel="Open GA" />
-                <ul className="space-y-3">
-                  {ga.data.funnel.map((f, i, all) => {
-                    const top = all[0].users || 1;
-                    const prev = i ? all[i - 1].users : 0;
-                    return (
-                      <li key={f.step} className="min-w-0">
-                        <div className="mb-1 flex flex-col text-sm sm:flex-row sm:items-baseline sm:justify-between sm:gap-3">
-                          <span className="truncate text-dash-ink">{f.step}</span>
-                          <span className="tabular-nums text-dash-muted">
-                            {formatNumber(f.users)} people
-                            {i > 0 && prev > 0 && f.users <= prev && <>, {formatPct((f.users / prev) * 100)} of the step before</>}
-                          </span>
-                        </div>
-                        <div className="h-2 rounded bg-dash-line">
-                          <div className="h-2 rounded bg-dash-green" style={{ width: `${Math.min(100, (f.users / top) * 100)}%` }} />
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
-                <p className="mt-3 text-xs text-dash-muted">People who did each step in this period, not always in this order.</p>
-              </Card>
-            )}
           </div>
 
           <div className={show("autopilot")}>
@@ -782,10 +711,6 @@ export function DashboardView() {
           />
           </div>
 
-          <div className={show("outreach")}>
-          {tab === "outreach" && <Outreach advanced />}
-          </div>
-
           <div className={show("search")}>
           <RankHealth connected={connection?.mode === "oauth"} />
 
@@ -793,7 +718,7 @@ export function DashboardView() {
             connection={connection}
             searchQueries={gsc?.data?.topQueries.map((q) => q.query) ?? []}
             range={range}
-            onChanged={() => load(range, true)}
+            onChanged={() => load(shownRange, true)}
           />
           </div>
 
@@ -808,38 +733,26 @@ export function DashboardView() {
         </div>
       </main>
 
-      {settingsOpen && (
-        <SettingsPanel
-          connection={connection}
-          account={data?.account}
-          onClose={() => setSettingsOpen(false)}
-          onChanged={() => load(range, true)}
-        />
-      )}
     </div>
+    <div className="font-dash text-dash-ink">{settingsPanel}</div>
+    </>
   );
 }
 
 const SIMPLE_TITLE: Record<SimplePage, string> = {
-  home: "Welcome back!",
-  crm: "CRM",
-  newsletter: "Newsletter",
+  today: "Dashboard",
   keywords: "Keywords",
   content: "Content",
   backlinks: "Backlinks",
-  outreach: "Outreach",
-  report: "Report",
+  keys: "API keys",
   settings: "Settings",
 };
 const SIMPLE_SUB: Record<SimplePage, string> = {
-  home: "Here's how your site is doing on Google, and what to do next.",
-  crm: "Your contacts, deals, emails, notes and follow ups.",
-  newsletter: "Emails to your subscribers, sent from your own Resend account after you approve each one.",
+  today: "How you're doing on Google.",
   keywords: "What people search for, how hard each one is, and where you rank.",
   content: "Every change the autopilot made, new articles, and your site's health.",
   backlinks: "Websites that could link to you, with the email written for each one.",
-  outreach: "Journalists who write about your products, with an email ready for each one.",
-  report: "This week's results: visits, leads and sales, backlinks and what each agent did.",
+  keys: "Used for every site on DashPatrol. Only you see this page.",
   settings: "Your connected accounts and apps.",
 };
 

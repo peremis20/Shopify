@@ -4,7 +4,7 @@ import type { ComponentType, SVGProps } from "react";
 import type { IntegrationInfo } from "@/lib/analytics/types";
 import { isEmbedded } from "./embedded-client";
 import { clearApiCache } from "./seo-ui";
-import { BarsIcon, BoltIcon, CloseIcon, FileIcon, HomeIcon, KeyIcon, ListIcon, PlugIcon, SearchIcon } from "./Icons";
+import { BarsIcon, BoltIcon, CloseIcon, FileIcon, GearIcon, HomeIcon, KeyIcon, LockIcon, ListIcon, PlugIcon, SearchIcon } from "./Icons";
 
 export type NavItem = { id: string; label: string; icon: ComponentType<SVGProps<SVGSVGElement>> };
 
@@ -20,17 +20,16 @@ export const NAV_ADVANCED: NavItem[] = [
   { id: "apps", label: "Connected Apps", icon: PlugIcon },
 ];
 
-/** Simple view: nine places, the home screen first. */
-export const NAV_SIMPLE: NavItem[] = [
-  { id: "home", label: "Dashboard", icon: HomeIcon },
-  { id: "crm", label: "CRM", icon: ListIcon },
-  { id: "newsletter", label: "Newsletter", icon: FileIcon },
+export type SimplePage = "today" | "keywords" | "content" | "backlinks" | "keys" | "settings";
+
+/** The app is about ranking on Google: the dashboard, then only what helps a page rank. */
+export const NAV_SIMPLE: (NavItem & { id: SimplePage })[] = [
+  { id: "today", label: "Dashboard", icon: HomeIcon },
   { id: "keywords", label: "Keywords", icon: KeyIcon },
   { id: "content", label: "Content", icon: FileIcon },
   { id: "backlinks", label: "Backlinks", icon: PlugIcon },
-  { id: "outreach", label: "Outreach", icon: ListIcon },
-  { id: "report", label: "Report", icon: ListIcon },
-  { id: "settings", label: "Settings", icon: BoltIcon },
+  { id: "keys", label: "API keys", icon: LockIcon },
+  { id: "settings", label: "Settings", icon: GearIcon },
 ];
 
 export function Sidebar({ items = NAV_ADVANCED, active, onNavigate, integrations, open, onClose, email, company }: {
@@ -52,16 +51,16 @@ export function Sidebar({ items = NAV_ADVANCED, active, onNavigate, integrations
     <>
       {open && <div className="fixed inset-0 z-30 bg-black/30 lg:hidden" onClick={onClose} />}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col overflow-hidden bg-gradient-to-b from-[#0F5130] via-[#0C4428] to-[#0A3A22] text-white/90 transition-transform lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col overflow-hidden border-r border-white/10 bg-[#042814] text-white/90 transition-transform lg:translate-x-0 ${
           open ? "translate-x-0" : "-translate-x-full"
         }`}
       >
         <div className="flex items-center justify-between px-6 pb-6 pt-7">
           <div className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#4CC34A] text-lg font-extrabold text-[#0C4428]">D</span>
+            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#8FE33B] text-lg font-extrabold text-[#06341A]">D</span>
             <div>
               <p className="text-2xl font-bold leading-none text-white">DashPatrol</p>
-              <p className="mt-1 text-xs text-white/70">SEO Growth Manager</p>
+              <p className="mt-1 text-xs text-white/70">Ranking on Google</p>
             </div>
           </div>
           <button onClick={onClose} className="rounded-md p-1 text-white/70 hover:bg-white/10 lg:hidden" aria-label="Close menu">
@@ -74,8 +73,9 @@ export function Sidebar({ items = NAV_ADVANCED, active, onNavigate, integrations
             <button
               key={id}
               onClick={() => onNavigate(id)}
+              aria-current={active === id ? "page" : undefined}
               className={`flex w-full items-center gap-3 rounded-xl px-3.5 py-3 text-left text-[16px] font-medium transition-colors ${
-                active === id ? "bg-gradient-to-r from-[#4CC34A] to-[#6FD35A] text-white shadow-lg shadow-black/20" : "hover:bg-white/10 hover:text-white"
+                active === id ? "bg-[#8FE33B] text-[#06341A]" : "hover:bg-white/10 hover:text-white"
               }`}
             >
               <Icon className="h-5 w-5 shrink-0" />

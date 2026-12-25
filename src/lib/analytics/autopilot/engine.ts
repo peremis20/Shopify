@@ -1333,31 +1333,42 @@ function toRun(r: Row): AutopilotRun {
   return { id: r.id!, startedAt: r.started_at!, finishedAt: r.finished_at, trigger: r.trigger!, status: r.status!, summary: r.summary };
 }
 
-export async function autopilotHistory(accountId: string): Promise<{ changes: AutopilotChange[]; runs: AutopilotRun[] }> {
+export async function autopilotHistory(accountId: string): Promise<{ changes: AutopilotChange[]; recent: AutopilotChange[]; runs: AutopilotRun[] }> {
   await ensureSchema();
   const changes = await sql`SELECT * FROM insights_autopilot_changes WHERE account_id = ${accountId} ORDER BY id DESC LIMIT 100`;
+  // What the dashboard counts: this week's changes, what waits for the owner, and what was measured in the last four
+  // weeks. On a busy site some of these are long past the newest 100.
+  const recent = await sql`SELECT * FROM insights_autopilot_changes
+    WHERE account_id = ${accountId} AND (status = 'suggested' OR created_at > now() - interval '8 days' OR reverted_at > now() - interval '8 days'
+      OR (evaluated_at > now() - interval '28 days' AND baseline_position IS NOT NULL)) ORDER BY id DESC LIMIT 1000`;
   const runs = await sql`SELECT * FROM insights_autopilot_runs WHERE account_id = ${accountId} ORDER BY id DESC LIMIT 10`;
   return {
-    changes: changes.map((c) => ({
-      id: c.id!,
-      createdAt: c.created_at!,
-      pageUrl: c.page_url!,
-      query: c.query!,
-      field: c.field as ChangeField,
-      before: c.field === "content" || c.field === "internal_link" || c.field === "link_fix" ? null : c.before_value,
-      after: c.field === "link_fix" ? c.reason : (c.after_value?.replace(/<!--[\s\S]*?-->/g, "") ?? null),
-      reason: c.reason,
-      status: c.status as AutopilotChange["status"],
-      baselinePosition: num(c.baseline_position),
-      resultPosition: num(c.result_position),
-      evaluatedAt: c.evaluated_at,
-      note: c.note,
-      targetId: c.target_id,
-      awaiting: c.status === "suggested" && c.resource_type !== "site",
-    })),
+    changes: changes.map(toChange),
+    // Without their texts, which would make the answer heavy.
+    recent: recent.map((c) => ({ ...toChange(c), before: null, after: null, reason: null })),
     runs: runs.map(toRun),
   };
 }
+
+const toChange = (c: Row): AutopilotChange => ({
+  id: c.id!,
+  createdAt: c.created_at!,
+  pageUrl: c.page_url!,
+  query: c.query!,
+  field: c.field as ChangeField,
+  before: c.field === "content" || c.field === "internal_link" || c.field === "link_fix" ? null : c.before_value,
+  after: c.field === "link_fix" ? c.reason : (c.after_value?.replace(/<!--[\s\S]*?-->/g, "") ?? null),
+  reason: c.reason,
+  status: c.status as AutopilotChange["status"],
+  baselinePosition: num(c.baseline_position),
+  resultPosition: num(c.result_position),
+  evaluatedAt: c.evaluated_at,
+  note: c.note,
+  targetId: c.target_id,
+  awaiting: c.status === "suggested" && c.resource_type !== "site",
+  undoneAt: c.reverted_at,
+  byHand: c.resource_type === "site",
+});
 
 // ---------- Index rescue ----------
 

@@ -1,5 +1,5 @@
 import { googleRequest, type GoogleAuth } from "./google-auth";
-import { listDates, pctChange } from "./dates";
+import { coversStart, listDates, pctChange } from "./dates";
 import type { Delta, GaData, GaSplit, PeriodRanges } from "./types";
 
 interface Ga4Row {
@@ -152,7 +152,7 @@ export async function fetchGa4(auth: GoogleAuth, id: string, ranges: PeriodRange
       limit,
     }).then(splitRows, (e) => logged(what, e));
 
-  const [landing, realtime, devices, countries, visitorTypes, funnel] = await Promise.all([
+  const [landing, realtime, devices, countries, visitorTypes, funnel, before] = await Promise.all([
     // Where Google search visitors land, and the leads and sales each page brings.
     googleRequest<Ga4Report>(auth, url, {
       dateRanges: [current],
@@ -176,6 +176,17 @@ export async function fetchGa4(auth: GoogleAuth, id: string, ranges: PeriodRange
         filter: { fieldName: "eventName", inListFilter: { values: FUNNEL_STEPS.map((s) => s.event) } },
       }),
     }).then(funnelSteps, (e) => logged("shopping funnel", e)),
+    googleRequest<Ga4Report>(auth, url, {
+      dateRanges: [{ startDate: ranges.previous.start, endDate: ranges.previous.end }],
+      dimensions: [{ name: "date" }],
+      metrics: [{ name: "totalUsers" }],
+      dimensionFilter: hosts,
+      orderBys: [{ dimension: { dimensionName: "date" } }],
+      limit: 1,
+    }).then(
+      (r) => coversStart(r.rows?.[0]?.dimensionValues?.[0]?.value.replace(/^(\d{4})(\d\d)(\d\d)$/, "$1-$2-$3"), ranges.previous.start),
+      () => undefined
+    ),
   ]);
 
   const salesRow = (name: string) => sales?.rows?.find((r) => r.dimensionValues?.[0]?.value === name);
@@ -205,6 +216,7 @@ export async function fetchGa4(auth: GoogleAuth, id: string, ranges: PeriodRange
   const totalSessions = top.reduce((sum, c) => sum + c.sessions, 0);
 
   return {
+    comparable: before,
     organicSales: sales
       ? {
           orders: delta(num(salesRow("current"), 0), num(salesRow("previous"), 0)),

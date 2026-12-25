@@ -20,6 +20,8 @@ export interface Delta {
 }
 
 export interface GaData {
+  /** False when the property has only part of the earlier period, so the two must not be compared. Missing: not known. */
+  comparable?: boolean;
   totals: {
     users: Delta;
     pageViews: Delta;
@@ -52,6 +54,8 @@ export interface GaSplit {
 }
 
 export interface GscData {
+  /** False when the property has only part of the earlier period, so the two must not be compared. Missing: not known. */
+  comparable?: boolean;
   totals: {
     clicks: Delta;
     impressions: Delta;

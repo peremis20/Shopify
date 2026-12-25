@@ -78,6 +78,8 @@ export interface AutopilotSettingsView extends AccountAutopilot {
     /** Connected for automatic changes (otherwise changes come as a fix list). */
     connection: { kind: "wordpress" | "webflow" | "wix" | "snippet"; detail: string | null } | null;
   } | null;
+  /** Emails can be sent at all, so a screen can promise the weekly one. */
+  emailReady?: boolean;
   platformReady: boolean;
   /** Only filled in for admins. */
   platform?: { hasAnthropic: boolean; hasGemini: boolean; hasGroq: boolean; hasMistral: boolean; hasCerebras: boolean; hasGithub: boolean; hasSerper: boolean; hasPagespeed: boolean; hasOpr: boolean; hasKe: boolean; hasHunter: boolean; keCredits: number | null; keLeft: number | null; keSpent: number | null; hasShopifyApp: boolean; hasThreads: boolean; hasFacebook: boolean; hasEmail: boolean; aiLimit: number | null; searchLimit: number | null };
@@ -245,6 +247,7 @@ export async function autopilotView(accountId: string, admin: boolean): Promise<
     shopDomain: acct.shopDomain,
     shopConnected: Boolean(acct.shopDomain && acct.shopTokenEnc),
     platformReady: platformReady(platform),
+    emailReady: Boolean(platform.resendKey),
     platform: admin
       ? { hasAnthropic: Boolean(platform.anthropicKey), hasGemini: Boolean(platform.geminiKey), hasGroq: Boolean(platform.groqKey), hasMistral: Boolean(platform.mistralKey), hasCerebras: Boolean(platform.cerebrasKey), hasGithub: Boolean(platform.githubModelsKey), hasSerper: Boolean(platform.serperKey), hasPagespeed: Boolean(platform.pagespeedKey), hasOpr: Boolean(platform.oprKey), hasKe: Boolean(platform.keKey), hasHunter: Boolean(platform.hunterApiKey), keCredits: platform.keMonthlyCredits ?? null, ...(await keCreditInfo(Boolean(platform.keKey))), hasEmail: Boolean(platform.resendKey), aiLimit: platform.aiMonthlyLimit ?? null, searchLimit: platform.searchMonthlyLimit ?? null, hasShopifyApp: Boolean(platform.shopifyClientId && platform.shopifyClientSecret), hasThreads: Boolean(platform.threadsAppId && platform.threadsAppSecret), hasFacebook: Boolean(platform.facebookAppId && platform.facebookAppSecret) }
       : undefined,

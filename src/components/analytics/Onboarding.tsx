@@ -66,7 +66,8 @@ const TITLES: Record<Screen, string> = {
   finish: "Start",
 };
 
-export function Onboarding({ simple = true, onOpenSettings, onChanged, onPreview }: {
+export function Onboarding({ simple = true, brief = false, onOpenSettings, onChanged, onPreview }: {
+  brief?: boolean;
   /** Simple view: the autopilot lives on the Content page. */
   simple?: boolean;
   onOpenSettings: () => void;
@@ -122,6 +123,8 @@ export function Onboarding({ simple = true, onOpenSettings, onChanged, onPreview
   const all = (id: string) => status.steps.find((x) => x.id === id);
 
   if (!current) {
+    // The one page Simple screen shows only steps that are still needed; the extras wait on the Dashboard page.
+    if (brief) return null;
     // Setup done: the optional extras, each one click away and skippable for good.
     if (extras.length)
       return (

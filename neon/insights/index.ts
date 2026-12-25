@@ -184,7 +184,7 @@ async function page(req: Request): Promise<Response> {
 ${embedded ? '<meta name="robots" content="noindex">\n' : ""}<meta name="description" content="DashPatrol helps your website rank on Google: it reads your Search Console and Analytics, improves your pages, writes articles you allow and measures what worked.">
 ${bridge}<title>${api.APP_NAME}</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500&family=Plus+Jakarta+Sans:wght@700;800&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500&family=Plus+Jakarta+Sans:wght@700;800&family=Inter:wght@400;500;600&family=Outfit:wght@400;500;600;700;800&display=swap">
 <link rel="icon" href="${assets}/site/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="${assets}/site/favicon.ico" sizes="any">
 <link rel="apple-touch-icon" href="${assets}/site/apple-touch-icon.png">

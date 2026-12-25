@@ -80,3 +80,10 @@ export function pctChange(value: number, previous: number): number | null {
   if (!previous) return null;
   return ((value - previous) / previous) * 100;
 }
+
+/**
+ * True when the earlier period can be compared with: its first day with any data falls in its first week. A property
+ * added halfway through it has only part of the earlier numbers, and ordinary traffic would then look like growth.
+ */
+export const coversStart = (firstDay: string | undefined, start: string) =>
+  Boolean(firstDay) && Date.parse(firstDay!) - Date.parse(start) < 7 * 86_400_000;

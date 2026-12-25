@@ -12,6 +12,7 @@ import { authorityOf, authorityReady, checkOprKey, forgetOprKey, readAuthorityHi
 import { readStatus, report } from "./autopilot/status";
 import { findContactEmail } from "./autopilot/contact-finder";
 import { checkKeKey } from "./autopilot/keywords-everywhere";
+import { RANKING_ONLY } from "./focus";
 import { accountsDueForWeeklyReport, lastEmailError, weeklyReportData, retestEmail, sendEmail, sendUrgentAlerts, sendWeeklyReport } from "./autopilot/alerts";
 import { forSite } from "./autopilot/usage";
 import { trafficCheck } from "./autopilot/guards";
@@ -1951,7 +1952,8 @@ export async function autopilotTick(): Promise<Response> {
         }
         const settings = await readCrmSettings(accountId);
         // Off when the owner turned emails off for the site, or turned the CRM's morning email off.
-        if (settings.dailyEmail && (await readAccountAutopilot(accountId)).emailAlerts && new Date().getUTCHours() >= 13) {
+        // Not while the CRM page is out of the menus: the email sends the owner there.
+        if (!RANKING_ONLY && settings.dailyEmail && (await readAccountAutopilot(accountId)).emailAlerts && new Date().getUTCHours() >= 13) {
           const d = await digestFor(accountId);
           if (!d.sentToday) {
             const [owner] = await sql`SELECT email FROM insights_accounts WHERE id = ${accountId}`;

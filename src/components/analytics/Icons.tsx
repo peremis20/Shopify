@@ -76,3 +76,9 @@ export const DownloadIcon = (p: IconProps) => (
 export const BoltIcon = (p: IconProps) => (
   <Base {...p}><path d="M13 2 4 14h7l-1 8 9-12h-7z" /></Base>
 );
+export const LockIcon = (p: IconProps) => (
+  <Base {...p}><rect x="4" y="10.5" width="16" height="10.5" rx="2.5" /><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5M12 15v2" /></Base>
+);
+export const GearIcon = (p: IconProps) => (
+  <Base {...p}><path d="M4 7h9M19 7h1M4 17h1M11 17h9" /><circle cx="16" cy="7" r="3" /><circle cx="8" cy="17" r="3" /></Base>
+);
