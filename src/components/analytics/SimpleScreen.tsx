@@ -7,7 +7,8 @@ import type { LeadView } from "@/lib/analytics/autopilot/leads";
 import type { AutopilotSettingsView } from "@/lib/analytics/autopilot/settings";
 import type { RankWatchRow } from "@/lib/analytics/autopilot/tracking";
 import type { AutopilotChange } from "@/lib/analytics/autopilot/types";
-import { direction, headline, moves, needs, needsTitle, rankNote, searchMetrics, visitMetrics, weekChanges, type Metric, type Need } from "@/lib/analytics/simple-screen";
+import { direction, headline, moves, needs, nextKeywords, needsTitle, rankNote, searchMetrics, visitMetrics, weekChanges, type Metric, type Need } from "@/lib/analytics/simple-screen";
+import type { Opportunity } from "@/lib/analytics/seo-types";
 import type { OverviewResponse } from "@/lib/analytics/types";
 import { isEmbedded } from "./embedded-client";
 import { formatRange } from "./format";
@@ -47,6 +48,7 @@ export function SimpleScreen({ data, loading, failed, onGo, onMenu, onSettings, 
   const [watch, setWatch] = useState<Loaded<{ ranks: RankWatchRow[]; health: PageHealth[] }>>(null);
   const [problems, setProblems] = useState<Loaded<Problem[]>>(null);
   const [leads, setLeads] = useState<Loaded<LeadView[]>>(null);
+  const [chances, setChances] = useState<Loaded<Opportunity[]>>(null);
   const [allNeeds, setAllNeeds] = useState(false);
   const [allChanges, setAllChanges] = useState(false);
   const [googleError, setGoogleError] = useState<string | null>(null);
@@ -61,6 +63,9 @@ export function SimpleScreen({ data, loading, failed, onGo, onMenu, onSettings, 
       .catch(() => setWatch("failed"));
     api<{ problems: Problem[] }>("/api/inspector").then((d) => setProblems(d.problems ?? [])).catch(() => setProblems("failed"));
     api<{ leads: LeadView[] }>("/api/leads").then((d) => setLeads(d.leads ?? [])).catch(() => setLeads("failed"));
+    api<{ opportunities: Opportunity[]; source?: string; failed?: boolean }>("/api/seo/opportunities?range=28d")
+      .then((d) => setChances(d.failed ? "failed" : d.source === "search-console" ? d.opportunities : []))
+      .catch(() => setChances("failed"));
     // Again after a setup step or a refresh brought new numbers, so a card for something just done goes away. Requests
     // made moments ago are shared, not repeated.
   }, [data?.generatedAt]);
@@ -81,6 +86,7 @@ export function SimpleScreen({ data, loading, failed, onGo, onMenu, onSettings, 
   const cardsFailed = (Boolean(failed) && !data) || pilot === "failed" || watch === "failed" || problems === "failed";
   const week = weekChanges(changes);
   const moved = moves(changes).slice(0, SHOWN);
+  const next = nextKeywords(got(chances) ?? []).slice(0, SHOWN);
   const note = rankNote(ranks, got(problems) ?? []);
   const requests = got(leads) ?? [];
   const comparable = gsc?.data?.comparable !== false && (gsc?.data?.totals.impressions.previous ?? 0) > 0;
@@ -200,6 +206,16 @@ export function SimpleScreen({ data, loading, failed, onGo, onMenu, onSettings, 
 
       <div className={`py-9 sm:py-14 ${PAD}`}>
         <div className={`${WRAP} grid grid-cols-1 gap-x-[72px] gap-y-12 md:grid-cols-2`}>
+          <section className="min-w-0 space-y-4 md:col-span-2">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+              <h2 className={H2}>Best keywords to win next</h2>
+              <p className="text-[15px] text-[#5B5F58]">US searches a month</p>
+            </div>
+            {next.length > 0 ? <BarList color="#ECB52B" items={next.map((k) => ({ name: k.query, value: k.searches, note: `You're at ${Math.round(k.place)}` }))} />
+              : chances === null ? <p className="text-[#5B5F58]">Loading</p>
+              : chances === "failed" ? <p role="alert">This part didn&apos;t load. Refresh the page to try again.</p>
+              : <p className="text-[#5B5F58]">{gsc ? (got(chances) ?? []).length ? "No search counts for your keywords yet." : "None yet. They show here once you rank from 4 to 20." : "These need Google Search Console."}</p>}
+          </section>
           <section className="min-w-0 space-y-4">
             <h2 className={H2}>Your place on Google</h2>
             {top.length > 0 ? (

@@ -1,3 +1,4 @@
+import { RANKING_ONLY } from "./focus";
 import type { IntegrationInfo, IntegrationStatus, SourceStatus } from "./types";
 
 /**
@@ -8,7 +9,7 @@ import type { IntegrationInfo, IntegrationStatus, SourceStatus } from "./types";
 const CATALOG: Omit<IntegrationInfo, "status" | "detail">[] = [
   { id: "ga4", name: "Google Analytics", description: "Traffic, users and engagement" },
   { id: "gsc", name: "Google Search Console", description: "Search clicks, impressions and queries" },
-  { id: "keywords", name: "Google Keyword Planner", description: "Search volume and keyword ideas" },
+  { id: "keywords", name: "Keyword Planner and Keywords Everywhere", description: "Search volume and keyword ideas" },
   { id: "google-ads", name: "Google Ads", description: "Spend, conversions and ROAS" },
   { id: "meta", name: "Meta (Facebook / Instagram)", description: "Ad and social performance" },
   { id: "mailchimp", name: "Mailchimp", description: "Email opens, clicks and growth" },
@@ -32,7 +33,8 @@ export function buildIntegrations(live: { ga: SourceStatus; gsc: SourceStatus; k
     gsc: fromSource(live.gsc),
     keywords: live.keywords ? "connected" : "setup",
   };
-  return CATALOG.map((app) => {
+  // Ads and email apps aren't about ranking, so they aren't promised while the app is only about that.
+  return CATALOG.filter((app) => !RANKING_ONLY || statuses[app.id]).map((app) => {
     const status = statuses[app.id] ?? "coming_soon";
     return { ...app, status, detail: DETAIL[status] };
   });

@@ -14,6 +14,7 @@ import { findContactEmail } from "./autopilot/contact-finder";
 import { checkKeKey } from "./autopilot/keywords-everywhere";
 import { RANKING_ONLY } from "./focus";
 import { accountsDueForWeeklyReport, lastEmailError, weeklyReportData, retestEmail, sendEmail, sendUrgentAlerts, sendWeeklyReport } from "./autopilot/alerts";
+import { withVolumes } from "./autopilot/keyword-boost";
 import { forSite } from "./autopilot/usage";
 import { trafficCheck } from "./autopilot/guards";
 import { updateRollingOut } from "./autopilot/google-updates";
@@ -828,7 +829,9 @@ export const keywordIdeasHandler = (req: Request) =>
     const q = readKeywordQuery(await req.json().catch(() => ({})));
     if (!q.keywords.length && !q.url) return json({ error: "Enter a keyword or a website address." }, 400);
     try {
-      return json({ ideas: await keywordIdeas(q) });
+      // Keywords Everywhere credits are the platform owner's. Another customer's site is never looked into.
+      const extra = account.admin && (!q.url || !(await (await import("./autopilot/clients")).otherClient((await readProfile(account.id)).siteDomain ?? ""))(q.url));
+      return json({ ideas: await keywordIdeas(q, extra) });
     } catch (err) {
       return keywordError(account, err);
     }
@@ -853,10 +856,15 @@ export const opportunities = (req: Request) =>
     if (!conn) return json({ error: "Sign in with Google again." }, 401);
     const range = new URL(req.url).searchParams.get("range");
     try {
-      const found = conn.gscSiteUrl ? await findOpportunities(conn, isRangeKey(range) ? range : "28d").catch(() => []) : [];
-      if (found.length) return json({ opportunities: found, source: "search-console" });
+      let failed = false;
+      const found = conn.gscSiteUrl ? await findOpportunities(conn, isRangeKey(range) ? range : "28d").catch((e) => ((failed = true), console.error("opportunities:", message(e)), [])) : [];
+      if (found.length) {
+        // How many people search for each, so the ones worth moving up stand out.
+        const sized = await withVolumes(found).catch((): (Opportunity & { monthlySearches?: number })[] => found);
+        return json({ opportunities: sized.map(({ monthlySearches, ...o }) => ({ ...o, volume: monthlySearches ?? null })), source: "search-console" });
+      }
       // Search Console has nothing yet: the searches each page should win, from Keyword Planner, with today's Google position.
-      return json({ opportunities: await plannerOpportunities(account.id, conn), source: "keyword-planner" });
+      return json({ opportunities: await plannerOpportunities(account.id, conn), source: "keyword-planner", failed });
     } catch (err) {
       return json({ error: message(err) }, 502);
     }

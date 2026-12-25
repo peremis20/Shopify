@@ -8,7 +8,7 @@ import { cachedSerp, fetchSerp } from "./serp";
 import { faithAllowed, isBig, readSiteKeywords, topicWords } from "./site-keywords";
 import { readTargets } from "./targets";
 import { report } from "./status";
-import { alsoSearched, domainKeywords, keywordData, relatedKeywords, urlKeywords } from "./keywords-everywhere";
+import { alsoSearched, domainKeywords, relatedKeywords, urlKeywords } from "./keywords-everywhere";
 import { nullUnlessLimit, SpendingLimitReached } from "./usage";
 
 /**
@@ -192,26 +192,17 @@ export async function runIdeaFinder(accountId: string, ourDomain: string): Promi
     }
   }
 
-  // Real monthly searches for every related search, question and rival search, in one call.
-  let plannerOk = true;
-  let viaKe = false;
-  const volumes = found.size ? await keywordVolumes({ ...TARGETING, keywords: [...found.keys()] }).catch(() => ((plannerOk = false), [])) : [];
+  // Real monthly searches for every related search, question and rival search.
+  let measured = true;
+  const volumes = found.size ? await keywordVolumes({ ...TARGETING, keywords: [...found.keys()] }).catch(() => ((measured = false), [])) : [];
+  const unknown = volumes.filter((v) => v.avgMonthlySearches === null).length;
   for (const v of volumes) {
     const idea = found.get(v.keyword.toLowerCase());
     if (idea) idea.monthlySearches = v.avgMonthlySearches ?? 0;
   }
-  // Keyword Planner down: the same Keyword Planner numbers through Keywords Everywhere, for up to 100 searches.
-  if (!plannerOk && found.size) {
-    const backup = await keywordData([...found.keys()]).catch((e) => (nullUnlessLimit(e), []));
-    for (const v of backup) {
-      const idea = found.get(asSearch(v.keyword));
-      if (idea) idea.monthlySearches = v.monthlySearches;
-    }
-    if (backup.length) plannerOk = viaKe = true;
-  }
   // The competitor gap: what Keyword Planner says those pages are about, that this site doesn't cover yet.
   const label = (d: string) => d.replace(/^www\./, "").split(".")[0];
-  for (const page of plannerOk && !viaKe ? competitorPages : []) {
+  for (const page of measured ? competitorPages : []) {
     const ideas = await keywordIdeas({ ...TARGETING, keywords: [], url: page.url }).catch(() => []);
     // A search for a brand (theirs or ours) is someone looking for that site, not a topic to write about.
     const brands = [label(page.from), label(ourDomain)].filter((b) => b.length > 3);
@@ -223,20 +214,19 @@ export async function runIdeaFinder(accountId: string, ourDomain: string): Promi
   }
 
   const ideas = [...found.values()]
-    // Without Keyword Planner nothing can be measured, so nothing counts as an idea (never a guessed volume).
-    .filter((i) => plannerOk && i.monthlySearches !== null && i.monthlySearches >= MIN_SEARCHES)
+    // Without a source of volumes nothing can be measured, so nothing counts as an idea (never a guessed volume).
+    .filter((i) => measured && i.monthlySearches !== null && i.monthlySearches >= MIN_SEARCHES)
     .sort((a, b) => (b.monthlySearches ?? -1) - (a.monthlySearches ?? -1))
     .slice(0, KEEP);
   const kept = new Set(ideas.map((i) => i.keyword));
   const faq = questions.filter((q) => !kept.has(asSearch(q))).slice(0, 10);
   const by = (s: SearchIdea["source"]) => ideas.filter((i) => i.source === s).length;
   const note = ideas.length
-    ? `${ideas.length} new searches found (${by("related")} related, ${by("question")} questions, ${by("competitor")} from competitor pages)${viaKe ? `; monthly searches from Keywords Everywhere because Keyword Planner isn't working${found.size > 100 ? ` (only 100 of ${found.size} searches could be measured)` : ""}` : ""}.`
-    : plannerOk
+    ? `${ideas.length} new searches found (${by("related")} related, ${by("question")} questions, ${by("competitor")} from competitor pages)${unknown ? `; ${unknown} others have no search count yet` : ""}.`
+    : measured
       ? `No new searches with enough monthly searches this week (${seeds.length} topics checked).`
-      : "Keyword Planner isn't working, so no search could be measured this week.";
-  if (!plannerOk) void report("idea-finder", false, "Keyword Planner couldn't measure the searches found.");
-  else if (viaKe) void report("idea-finder", false, "Keyword Planner isn't working; this week's searches were measured through Keywords Everywhere.");
+      : "Search volumes couldn't be read, so no search could be measured this week.";
+  if (!measured) void report("idea-finder", false, "Keywords Everywhere and Keyword Planner couldn't measure the searches found.");
   else void report("idea-finder", true);
   return save(accountId, { at: new Date().toISOString(), ideas, questions: faq, note });
 }

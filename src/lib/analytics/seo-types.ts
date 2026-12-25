@@ -11,6 +11,8 @@ export interface Opportunity {
   potentialClicks: number;
   /** Set when the search came from Keyword Planner (no Search Console data yet). */
   monthlySearches?: number;
+  /** People searching for it each month, beside the site's own Search Console numbers. Null when no source knows it. */
+  volume?: number | null;
   /** False until the daily rank check has looked this search up on Google. */
   checked?: boolean;
   /** Keyword Planner picks: what page one looks like for it, in a few words. */

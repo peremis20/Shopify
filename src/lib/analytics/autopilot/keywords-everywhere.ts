@@ -8,7 +8,7 @@ import { report } from "./status";
  * - Unique domain backlinks: the sites that link to a rival, one link per site (5 credits per link).
  * - URL keywords: the searches one rival page ranks for (2 credits per keyword).
  * - Related keywords and "people also search for": more searches around a topic (2 credits per keyword).
- * - Keyword data: Keyword Planner volumes, CPC and a 12 month trend, used when Keyword Planner itself isn't working (1 credit per keyword).
+ * - Keyword data: Keyword Planner volumes, CPC and a 12 month trend, used when Keyword Planner can't answer (1 credit per keyword).
  * - Domain traffic: a rival's estimated monthly Google visits (2 credits per domain).
  * Both are public facts about a public site, so they sit in the shared cache for 30 days, and they are only ever asked
  * about rivals that aren't other customers (the callers filter those out first). Credits are capped each month.
@@ -58,7 +58,18 @@ async function keKey(): Promise<{ key: string; limit: number } | null> {
   return { key: p.keKey, limit: p.keMonthlyCredits ?? DEFAULT_MONTHLY_CREDITS };
 }
 
+/** The most one lookup by hand can cost: a home page's searches and their volumes. */
+const LOOKUP_COST = 90;
+export async function canBuySearches(): Promise<boolean> {
+  const k = await keKey();
+  return Boolean(k && roomFor(await creditsUsed(), LOOKUP_COST, k.limit));
+}
+
 export const keReady = async () => Boolean(await keKey());
+
+/** Share of the month's credits that search volumes may use; the rest stays for rival searches and links, which have no other source. */
+export const VOLUME_SHARE = 0.7;
+export const roomFor = (used: number, cost: number, limit: number): boolean => used + cost <= Math.floor(limit * VOLUME_SHARE);
 
 /** A plain sentence for a failed call, in Keywords Everywhere's own words where it gave some. */
 async function failure(res: Response): Promise<string> {
@@ -263,24 +274,27 @@ export function keywordDataRows(rows: unknown[]): KeKeywordData[] {
 }
 
 /**
- * Keyword Planner numbers through Keywords Everywhere, for up to 100 searches (US, USD). Each search is kept in the
- * shared cache, since monthly volumes are public facts, so a search is only paid for once a month.
+ * Monthly searches for up to 100 searches in one country ("" for all). Each search is kept in the shared cache, since
+ * monthly volumes are public facts, so a search is only paid for once a month. Past the share of the month's credits
+ * that volumes may use, only cached searches are answered: that is planned, not a failure, so nothing is reported.
  */
-export async function keywordData(keywords: string[]): Promise<KeKeywordData[]> {
+export async function keywordData(keywords: string[], country = "us"): Promise<KeKeywordData[]> {
   const list = [...new Set(keywords.map((k) => k.trim().toLowerCase()).filter(Boolean))].slice(0, 100);
   if (!list.length) return [];
+  const cacheKey = (k: string) => (country === "us" ? `ke:kd:${k}` : `ke:kd:${country || "all"}:${k}`);
   const out: KeKeywordData[] = [];
   const missing: string[] = [];
   for (const k of list) {
-    const hit = await cached<KeKeywordData>(`ke:kd:${k}`);
+    const hit = await cached<KeKeywordData>(cacheKey(k));
     if (hit) out.push(hit);
     else missing.push(k);
   }
-  if (missing.length) {
-    const rows = await call("get_keyword_data", { kw: missing, country: "us", currency: "usd", dataSource: "gkp" }, missing.length);
+  const k = missing.length ? await keKey() : null;
+  if (k && roomFor(await creditsUsed(), missing.length, k.limit)) {
+    const rows = await call("get_keyword_data", { kw: missing, country, currency: "usd", dataSource: "gkp" }, missing.length);
     for (const d of keywordDataRows(rows ?? [])) {
       out.push(d);
-      await store(`ke:kd:${d.keyword}`, d);
+      await store(cacheKey(d.keyword), d);
     }
   }
   return out;

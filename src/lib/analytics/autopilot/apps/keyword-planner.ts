@@ -5,7 +5,7 @@ import { keyOf, type RankingApp } from "./types";
 /** Real monthly Google searches: sizes every opportunity and supplies related phrases. */
 export const keywordPlanner: RankingApp = {
   id: "keyword-planner",
-  name: "Google Keyword Planner",
+  name: "Keywords Everywhere and Keyword Planner",
   role: "Sizes each search by real monthly volume and suggests related phrases to cover",
   ready: () => keywordsReady().catch(() => false),
 

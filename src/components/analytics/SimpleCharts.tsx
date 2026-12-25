@@ -80,15 +80,15 @@ export function DayChart({ dates, values, label, color = UP, height = 170 }: { d
 }
 
 /** Bars from one line, longest first, with the number at the end. */
-export function BarList({ items }: { items: { name: string; value: number }[] }) {
+export function BarList({ items, color = SITE }: { items: { name: string; value: number; note?: string }[]; color?: string }) {
   const max = Math.max(1, ...items.map((i) => i.value));
   return (
     <ul className="space-y-3">
       {items.map((i) => (
         <li key={i.name}>
-          <span className="block">{i.name}</span>
+          <span className="flex items-baseline justify-between gap-4"><span className="min-w-0 break-words">{i.name}</span>{i.note && <span className="shrink-0 text-[15px] text-[#5B5F58]">{i.note}</span>}</span>
           <span className="flex items-center gap-2.5">
-            <span aria-hidden className="h-4 rounded-r" style={{ width: `calc((100% - 64px) * ${i.value / max})`, minWidth: 2, background: SITE }} />
+            <span aria-hidden className="h-4 rounded-r" style={{ width: `calc((100% - 64px) * ${i.value / max})`, minWidth: 2, background: color }} />
             <strong className="font-semibold tabular-nums">{formatNumber(i.value)}</strong>
           </span>
         </li>

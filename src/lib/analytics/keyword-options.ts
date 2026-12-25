@@ -36,6 +36,8 @@ export interface KeywordStatus {
   customerId?: string;
   loginCustomerId?: string;
   error?: string;
+  /** Keyword research works through Keywords Everywhere, but Keyword Planner still needs this step (platform owner only). */
+  planner?: KeywordStatus;
 }
 
 /** 1234567890 → 123-456-7890, the way Google Ads shows account IDs. */

@@ -45,6 +45,7 @@ export function Opportunities({ range, brand, isTracked, onTrack }: {
       query: (o) => o.query,
       page: (o) => pathOf(o.page),
       position: (o) => o.position,
+      volume: (o) => o.volume ?? -1,
       impressions: (o) => o.monthlySearches ?? o.impressions,
       clicks: (o) => o.clicks,
       potential: (o) => o.potentialClicks,
@@ -123,6 +124,9 @@ export function Opportunities({ range, brand, isTracked, onTrack }: {
                 <th className="px-1 pb-2 text-right"><SortHeader label="Position" column="position" sort={sort} align="right" /></th>
                 <th className="hidden px-1 pb-2 text-right sm:table-cell"><SortHeader label={planner ? "Searches a month" : "Impressions"} column="impressions" sort={sort} align="right" /></th>
                 {!planner && (
+                  <th className="hidden px-1 pb-2 text-right sm:table-cell"><SortHeader label="US searches a month" column="volume" sort={sort} align="right" /></th>
+                )}
+                {!planner && (
                   <th className="hidden px-1 pb-2 text-right sm:table-cell"><SortHeader label="Clicks" column="clicks" sort={sort} align="right" /></th>
                 )}
                 <th className="px-1 pb-2 text-right"><SortHeader label="Extra clicks" column="potential" sort={sort} align="right" /></th>
@@ -149,6 +153,9 @@ export function Opportunities({ range, brand, isTracked, onTrack }: {
                   </td>
                   <td className="hidden px-1 py-2 text-right tabular-nums sm:table-cell">{formatNumber(o.monthlySearches ?? o.impressions)}</td>
                   {!planner && (
+                    <td className="hidden px-1 py-2 text-right tabular-nums sm:table-cell">{o.volume == null ? "Not known" : formatNumber(o.volume)}</td>
+                  )}
+                  {!planner && (
                     <td className="hidden px-1 py-2 text-right tabular-nums sm:table-cell" title={`CTR ${formatPct(o.ctr)}`}>
                       {formatNumber(o.clicks)}
                     </td>
@@ -156,7 +163,7 @@ export function Opportunities({ range, brand, isTracked, onTrack }: {
                   <td className="px-1 py-2 text-right font-semibold tabular-nums text-dash-up">+{formatNumber(o.potentialClicks)}</td>
                   <td className="whitespace-nowrap px-1 py-2 text-right">
                     <span className="inline-flex items-center gap-1.5">
-                      <RankForThis keyword={o.query} monthlySearches={o.monthlySearches} />
+                      <RankForThis keyword={o.query} monthlySearches={o.monthlySearches ?? o.volume ?? undefined} />
                       <TrackButton tracked={isTracked(o.query)} onClick={() => onTrack([o.query])} />
                     </span>
                   </td>

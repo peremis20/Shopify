@@ -3,6 +3,7 @@ import type { PageHealth } from "./autopilot/health";
 import type { Problem } from "./autopilot/inspector";
 import type { RankWatchRow } from "./autopilot/tracking";
 import type { AutopilotChange, ChangeField } from "./autopilot/types";
+import type { Opportunity } from "./seo-types";
 import type { Delta, GaData, GscData } from "./types";
 
 /** The words on the one page dashboard, which is about ranking on Google and nothing else. Pure functions, so every state can be tested. */
@@ -145,6 +146,17 @@ export function visitMetrics(g: Pick<GaData, "totals" | "channels" | "comparable
     ...(organic ? [{ label: "Visits from search engines", value: n(organic.sessions), was: null, tone: "flat" as const }] : []),
     metric("Average time on your site", g.totals.avgEngagementSec, time, { comparable: before }),
   ];
+}
+
+/** Searches closest to paying off: already in place 4 to 20 on Google, most searched first, each at its best page. */
+export function nextKeywords(ops: Pick<Opportunity, "query" | "position" | "volume">[]): { query: string; place: number; searches: number }[] {
+  const best = new Map<string, { query: string; place: number; searches: number }>();
+  for (const o of ops) {
+    if (!o.volume || o.volume < 10 || o.position < 3.5 || o.position > 20.5) continue;
+    const had = best.get(o.query);
+    if (!had || o.position < had.place) best.set(o.query, { query: o.query, place: o.position, searches: o.volume });
+  }
+  return [...best.values()].sort((a, b) => b.searches - a.searches || a.place - b.place);
 }
 
 export const needsTitle = (count: number) => {

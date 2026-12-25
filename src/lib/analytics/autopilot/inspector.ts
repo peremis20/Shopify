@@ -326,7 +326,7 @@ export const PART_FIX: Record<Part, { name: string; fix: (detail: string) => str
   },
   "idea-finder": {
     name: "The Idea finder (new searches from Google)",
-    fix: (d) => (/keyword planner/i.test(d) ? "Reconnect Google Ads under Keyword ideas, so new searches can be measured." : "It tries again in 6 hours by itself. Nothing to do unless it keeps happening."),
+    fix: (d) => (/keyword planner/i.test(d) ? "Check the Keywords Everywhere key and its credits in Platform keys, so new searches can be measured." : "It tries again in 6 hours by itself. Nothing to do unless it keeps happening."),
     workaround: "The Strategist plans from the searches already known.",
   },
   "keyword-planner": {

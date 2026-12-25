@@ -141,7 +141,7 @@ export function KeywordResearch({ connection, searchQueries, range, onChanged }:
     fetch("/api/keywords/status")
       .then((r) => r.json())
       .then(setStatus)
-      .catch(() => setStatusError("Couldn't check the Keyword Planner setup."));
+      .catch(() => setStatusError("Couldn't check the keyword setup."));
   }, []);
 
   useEffect(() => {
@@ -158,8 +158,6 @@ export function KeywordResearch({ connection, searchQueries, range, onChanged }:
       <CardHeader
         title="SEO Tools"
         icon={<KeyIcon className="h-5 w-5 text-dash-green" />}
-        href="https://ads.google.com/aw/keywordplanner/home"
-        linkLabel="Open Keyword Planner"
       />
       {connected && <SiteAuthority />}
       {!connected ? (
@@ -198,7 +196,16 @@ export function KeywordResearch({ connection, searchQueries, range, onChanged }:
             ) : !status ? (
               <Skeleton className="h-24" />
             ) : status.step === "ready" ? (
-              <KeywordTool site={site} searchQueries={searchQueries} isTracked={isTracked} onTrack={track} />
+              <>
+                <KeywordTool site={site} searchQueries={searchQueries} isTracked={isTracked} onTrack={track} />
+                {status.planner && (
+                  <details className="mt-4 rounded-xl border border-dash-line p-3 text-sm">
+                    <summary className="cursor-pointer font-semibold">Keyword Planner isn&apos;t connected</summary>
+                    <p className="my-2 text-dash-muted">Keywords Everywhere is used meanwhile. Keyword Planner is free, so connecting it saves your credits.</p>
+                    <KeywordSetup status={status.planner} onSaved={setupDone} />
+                  </details>
+                )}
+              </>
             ) : (
               <KeywordSetup status={status} onSaved={setupDone} />
             ))}
@@ -650,8 +657,7 @@ function KeywordTool({ site, searchQueries, isTracked, onTrack }: {
             </div>
           )}
           <p className="mt-3 text-xs text-dash-muted">
-            Data from Google Keyword Planner. Bids are in your Google Ads account currency. Accounts with little or no ad
-            spend see rounded search volumes.
+            Monthly searches come from Google Keyword Planner, then Keywords Everywhere. They are rounded estimates.
           </p>
         </div>
       )}

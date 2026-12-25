@@ -4,7 +4,9 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { keywordDataRows, rankedKeywords } from "../src/lib/analytics/autopilot/keywords-everywhere";
+import { keIdea, mergeIdeas } from "../src/lib/analytics/keywords";
+import { nextKeywords } from "../src/lib/analytics/simple-screen";
+import { keywordDataRows, rankedKeywords, roomFor } from "../src/lib/analytics/autopilot/keywords-everywhere";
 
 test("keyword data: volume, CPC, competition and a trend in month order", () => {
   const [d] = keywordDataRows([
@@ -47,4 +49,21 @@ test("ranked keywords: lower case, most traffic first", () => {
     { keyword: "a", traffic: 50, position: 9 },
     { keyword: "b", traffic: 5, position: 3 },
   ]);
+});
+
+test("volumes leave a share of the month's credits for rival lookups", () => {
+  assert.equal(roomFor(2000, 100, 3000), true);
+  assert.equal(roomFor(2050, 100, 3000), false);
+});
+
+test("the first source wins for the same search, and ideas come biggest first", () => {
+  const ke = keIdea({ keyword: "calm tea", monthlySearches: 90, cpc: 1, competition: 0.5, trend: [] });
+  assert.equal(ke.competition, "MEDIUM");
+  const other = { ...ke, avgMonthlySearches: 10 };
+  assert.deepEqual(mergeIdeas([ke], [other, { ...other, keyword: "big tea", avgMonthlySearches: 500 }]).map((i) => [i.keyword, i.avgMonthlySearches]), [["big tea", 500], ["calm tea", 90]]);
+});
+
+test("next keywords: real volume only, place 4 to 20, once per search", () => {
+  const o = (query: string, position: number, volume: number | null) => ({ query, position, volume });
+  assert.deepEqual(nextKeywords([o("a", 12, 100), o("a", 8, 100), o("b", 5, null), o("c", 2, 900), o("d", 15, 700)]).map((k) => [k.query, k.place]), [["d", 15], ["a", 8]]);
 });
