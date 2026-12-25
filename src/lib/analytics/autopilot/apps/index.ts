@@ -1,4 +1,5 @@
 import { aiVisibility } from "./ai-visibility";
+import { competitors } from "./competitors";
 import { analytics } from "./analytics";
 import { dailyRank } from "./daily-rank";
 import { feedback } from "./feedback";
@@ -13,7 +14,7 @@ import { targets } from "./targets";
 import type { Hub, RankingApp } from "./types";
 
 /** Every app the autopilot uses, in the order they run. Add new ones here. */
-export const RANKING_APPS: RankingApp[] = [searchConsole, targets, siteKeywords, dailyRank, analytics, keywordPlanner, pageOne, siteHealth, siteAudit, storeAudit, aiVisibility, feedback];
+export const RANKING_APPS: RankingApp[] = [searchConsole, targets, siteKeywords, dailyRank, analytics, keywordPlanner, pageOne, siteHealth, siteAudit, storeAudit, aiVisibility, competitors, feedback];
 
 export async function readyApps(hub: Hub): Promise<RankingApp[]> {
   const ready = await Promise.all(RANKING_APPS.map((a) => Promise.resolve(a.ready(hub)).catch(() => false)));

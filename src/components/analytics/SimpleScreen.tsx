@@ -11,6 +11,7 @@ import { direction, headline, lateDays, moves, needs, nextKeywords, needsTitle, 
 import type { Opportunity } from "@/lib/analytics/seo-types";
 import type { OverviewResponse } from "@/lib/analytics/types";
 import { AiRecommends } from "./AiRecommends";
+import { TopCompetitors } from "./TopCompetitors";
 import { isEmbedded } from "./embedded-client";
 import { formatRange } from "./format";
 import { Leads } from "./Leads";
@@ -172,6 +173,8 @@ export function SimpleScreen({ data, loading, failed, onGo, onMenu, onSettings, 
       <div className={`bg-[#F7F3EC] font-dash text-base ${PAD} [&:has(>div:empty)]:hidden`}>
         <div className={`${WRAP} [&:not(:empty)]:py-6`}>{children}</div>
       </div>
+
+      <TopCompetitors refresh={data?.generatedAt} />
 
       <AiRecommends refresh={data?.generatedAt} admin={(data?.account?.admin ?? false) && !member} onKeys={() => onGo("keys")} />
 

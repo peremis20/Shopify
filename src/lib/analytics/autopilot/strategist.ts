@@ -1,5 +1,6 @@
 import { readAuthorityPlan } from "./authority-coach";
 import { readAiVisibility, topSources } from "./ai-visibility";
+import { readCompetitors } from "./competitors";
 import { readIdeas } from "./idea-finder";
 import { lessons, measuredResults } from "./results";
 import { salesFor } from "./shopify-sales";
@@ -199,6 +200,15 @@ async function gatherFacts(accountId: string, conn: Connection | null, ourDomain
         fresh.map((i) => `"${i.keyword}" (${i.monthlySearches === null ? "searches unknown" : `${i.monthlySearches}/mo`}, ${label[i.source]})`).join("; ")
     );
     fresh.forEach((i) => known.add(i.keyword));
+  }
+  const rivals = await readCompetitors(accountId).catch((e) => (console.error(`strategist: competitors not read: ${(e as Error).message}`), null));
+  if (rivals) {
+    lines.push(
+      `Direct competitors of a size it can beat, on this site's own searches (saved Google results, ${rivals.from.slice(0, 10)} to ${rivals.to.slice(0, 10)}): ` +
+        rivals.competitors
+          .map((c) => `${c.domain} is above it on ${c.ahead} and below it on ${c.behind}${c.searches.length ? ` (${c.searches.slice(0, 4).map((s) => `"${s.keyword}": them #${s.theirs}, this site ${s.yours ? `#${s.yours}` : "not on page one"}`).join(", ")})` : ""}`)
+          .join("; ")
+    );
   }
   const ai = await readAiVisibility(accountId).catch(() => null);
   if (ai?.answers.length) {

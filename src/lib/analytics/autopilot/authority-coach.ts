@@ -5,6 +5,7 @@ import { queryPageRows90d } from "../seo-tools";
 import { readAuthorityHistory, type Rival } from "./authority";
 import { NOT_PROSPECTS, readProspects, upsertProspects, type Prospect } from "./backlinks";
 import { clientListKnown, otherClient } from "./clients";
+import { competitorsAsRivals, sizeLimit } from "./competitors";
 import { fetchSerp } from "./serp";
 import { domainTraffic, keReady, rivalBacklinks } from "./keywords-everywhere";
 import { aiProvider, readPlatformSettings } from "./settings";
@@ -92,7 +93,11 @@ export async function runAuthorityCoach(accountId: string, conn: Connection | nu
   const studied: AuthorityPlan["studied"] = [];
   // Other customers are never studied or named as competitors (clients.ts); with the list unreadable, none are.
   const isOther = await otherClient(ours);
-  const rivals = (await latestRivals(accountId)).filter((r) => !isBig(r.domain) && !isOther(r.domain)).slice(0, COMPETITORS);
+  // The direct competitors chosen for this site come first; the wider list only fills in when there are none.
+  const direct = await competitorsAsRivals(accountId).catch((e) => (console.error(`authority coach: competitors not read: ${(e as Error).message}`), []));
+  // Big companies are left alone until this site grows near them.
+  const limit = sizeLimit((await readAuthorityHistory(accountId).catch(() => [])).at(-1)?.score);
+  const rivals = (direct.length ? direct : (await latestRivals(accountId)).filter((r) => r.authority !== null && r.authority <= limit)).filter((r) => !isBig(r.domain) && !isOther(r.domain)).slice(0, COMPETITORS);
   const realLinks = await keReady();
   if ((platform.serperKey || realLinks) && rivals.length && (await clientListKnown())) {
     const found: Prospect[] = [];

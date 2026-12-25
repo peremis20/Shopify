@@ -62,6 +62,7 @@ const routes: Record<string, Handler> = {
   "POST /api/seo/difficulty": api.keywordDifficultyApi,
   "GET /api/inspector": api.inspectorReport,
   "GET /api/ai-visibility": api.aiVisibilityReport,
+  "GET /api/competitors": api.competitorsReport,
   "GET /api/seo/authority-plan": api.authorityPlanReport,
   "GET /api/autopilot/scorecard": api.agentScorecard,
   "GET /api/autopilot/team": api.teamBoard,

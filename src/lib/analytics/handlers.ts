@@ -1,5 +1,6 @@
 import { accountsDueForAuthorityCoach, markAuthorityTried, readAuthorityPlan, runAuthorityCoach } from "./autopilot/authority-coach";
 import { markSharePosted, readShareKits } from "./autopilot/share-kit";
+import { accountsDueForCompetitors, competitorsWaiting, markCompetitorsTried, pagesWorkedOn, readCompetitors, runCompetitors } from "./autopilot/competitors";
 import { accountsDueForAiVisibility, aiVisibilityWaiting, askAgainWithChatGpt, checkOpenAiKey, markAiVisibilityTried, readAiVisibility, runAiVisibility, topSources } from "./autopilot/ai-visibility";
 import { accountsDueForIdeas, markIdeasTried, runIdeaFinder } from "./autopilot/idea-finder";
 import { accountsDueForBrokenLinks, markBrokenLinksChecked, runBrokenLinks } from "./autopilot/broken-links";
@@ -1246,6 +1247,19 @@ export const aiVisibilityReport = (req: Request) =>
     return json({ visibility: v && { ...v, answers: v.answers.map(({ sources, ...a }) => ({ ...a, sources: sources.length })), sources: topSources(v.answers) }, canAsk: Boolean(p.anthropicKey || p.openaiKey), on: Boolean(pilot?.enabled), waiting, chatgpt: Boolean(p.openaiKey) });
   });
 
+/** The three competitors above this site on its own searches, and what the agents did about it, for the dashboard. */
+export const competitorsReport = (req: Request) =>
+  withAccount(req, async (account) => {
+    const [v, waiting, [pilot]] = await Promise.all([readCompetitors(account.id), competitorsWaiting(account.id), sql`SELECT enabled FROM insights_account_autopilot WHERE account_id = ${account.id}`]);
+    const held = [...new Set((v?.competitors ?? []).flatMap((c) => c.searches.map((s) => s.keyword)))];
+    return json({
+      view: v && { ...v, competitors: v.competitors.map((c) => ({ ...c, searches: c.searches.slice(0, 3) })) },
+      worked: await pagesWorkedOn(account.id, held),
+      on: Boolean(pilot?.enabled),
+      waiting,
+    });
+  });
+
 export const inspectorReport = (req: Request) =>
   withAccount(req, async (account) => {
     const conn = await getConnection(account.id);
@@ -1878,6 +1892,13 @@ export async function autopilotTick(): Promise<Response> {
       if (done) results.push(`account ${accountId} broken links: ${done}`);
       // Failed: wait a week instead of holding up the other sites.
       else await markBrokenLinksChecked(accountId, "the last check failed");
+    }
+    // The top competitors: chosen once a week per site from saved Google results, ahead of the plans that use them.
+    for (const accountId of late() ? [] : await accountsDueForCompetitors(1).catch((e) => (console.error(`competitors list failed: ${message(e)}`), []))) {
+      let failure: unknown = null;
+      const note = await forSite(accountId, () => runCompetitors(accountId)).catch((e) => ((failure = e), console.error(`competitors failed: ${message(e)}`), null));
+      if (note) results.push(`account ${accountId} competitors: ${note}`);
+      else await markCompetitorsTried(accountId, failure).catch(() => undefined);
     }
     // The Authority Coach: once a week per site, one site per hour.
     for (const accountId of late() ? [] : await accountsDueForAuthorityCoach(1)) {
