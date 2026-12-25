@@ -63,6 +63,8 @@ const CANDIDATES = 40;
 const MEDIUM = 4;
 /** Past that, a site takes on others up to this much stronger than itself, so bigger companies come in as it grows. */
 const STEP_UP = 1.5;
+/** Medium itself: only now may big companies be chosen. */
+export const hasGrown = (strength: number | null | undefined): boolean => (strength ?? 0) >= MEDIUM;
 export const sizeLimit = (strength: number | null | undefined): number => Math.max(MEDIUM, (strength ?? 0) + STEP_UP);
 const key = (accountId: string) => `competitors:${accountId}`;
 const triedKey = (accountId: string) => `competitors_tried:${accountId}`;
@@ -70,7 +72,12 @@ const bare = (d: string) => d.toLowerCase().replace(/^www\./, "");
 const within = (d: string, parent: string) => d === parent || d.endsWith(`.${parent}`);
 
 /** Not a fault: nothing to compare yet, and why. Looked at again the next day. */
-export class NothingToCompare extends Error {}
+export class NothingToCompare extends Error {
+  /** `checked`: the whole check ran and worked, it just found nobody. */
+  constructor(message: string, readonly checked = false) {
+    super(message);
+  }
+}
 
 async function put(k: string, value: string): Promise<void> {
   await sql`INSERT INTO insights_settings (key, value) VALUES (${k}, ${value})
@@ -106,8 +113,10 @@ export async function markCompetitorsTried(accountId: string, err: unknown): Pro
   const wait = err instanceof NothingToCompare;
   const msg = (err as Error)?.message ?? String(err);
   await put(triedKey(accountId), `${wait ? "wait" : limit ? "limit" : "error"}: ${msg}`.slice(0, 300));
-  // A normal wait means the check itself works, so an old fault clears. The reason stays with this site only.
-  if (!limit) void report("competitors", wait, wait ? null : msg);
+  // A wait's reason stays with this site only; an old fault clears once a whole check has worked.
+  if (wait) {
+    if (err.checked) void report("competitors", true);
+  } else if (!limit) void report("competitors", false, msg);
 }
 
 // ---------- pure parts, tested ----------
@@ -222,7 +231,7 @@ export async function readCompetitors(accountId: string): Promise<CompetitorView
     .map((d) => ({ ...compare(pages, domain, d), strength: picked.strength[d] ?? null }))
     .filter((c) => c.ahead > 0 || c.behind > 0);
   const days = pages.map((p) => p.at).sort();
-  return list.length ? { at: picked.at, competitors: list, strength: picked.strength[domain] ?? null, grown: sizeLimit(picked.strength[domain]) > MEDIUM, from: days[0], to: days[days.length - 1] } : null;
+  return list.length ? { at: picked.at, competitors: list, strength: picked.strength[domain] ?? null, grown: hasGrown(picked.strength[domain]), from: days[0], to: days[days.length - 1] } : null;
 }
 
 /** The same three for the Authority Coach, which studies who links to them. */
@@ -278,11 +287,11 @@ export async function runCompetitors(accountId: string): Promise<string> {
   await put(triedKey(accountId), "started");
   const agreed = await pickCompetitors(
     ai,
-    { name, domain, about, searches: pages.slice(0, 15).map((p) => p.keyword), strength: scores.get(domain) ?? null, grown: sizeLimit(scores.get(domain)) > MEDIUM },
+    { name, domain, about, searches: pages.slice(0, 15).map((p) => p.keyword), strength: scores.get(domain) ?? null, grown: hasGrown(scores.get(domain)) },
     found.map((c) => ({ domain: c.domain, titles: c.searches.slice(0, 3).map((s) => s.title), strength: scores.get(c.domain) ?? null })),
   );
   const domains = found.filter((_, i) => agreed.has(i)).slice(0, SHOWN).map((c) => c.domain);
-  if (!domains.length) throw new NothingToCompare("No small or medium business like yours is above you so far, only bigger or different sites.");
+  if (!domains.length) throw new NothingToCompare("No small or medium business like yours is above you so far, only bigger or different sites.", true);
   await put(key(accountId), JSON.stringify({ at: new Date().toISOString(), domains, strength: Object.fromEntries([domain, ...domains].flatMap((d) => (scores.has(d) ? [[d, scores.get(d)!]] : []))) } satisfies Picked));
   void report("competitors", true);
   return `Top competitors: ${domains.join(", ")}.`;

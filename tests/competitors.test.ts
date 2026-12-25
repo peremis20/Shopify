@@ -1,7 +1,7 @@
 /** Top competitors: who is above the site on its own searches, counted from saved Google results. */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { beatable, candidates, compare, onePerTopic, sizeLimit, type SavedPage } from "../src/lib/analytics/autopilot/competitors";
+import { beatable, candidates, compare, hasGrown, onePerTopic, sizeLimit, type SavedPage } from "../src/lib/analytics/autopilot/competitors";
 import { aheadFor } from "../src/lib/analytics/autopilot/apps/competitors";
 
 const page = (keyword: string, domains: string[], at = "2026-12-10T00:00:00.000Z"): SavedPage => ({
@@ -45,6 +45,7 @@ test("only sites near its size are chosen, and the limit rises as the site grows
   assert.deepEqual(beatable(list, scores(0.6), "acme.com").map((c) => c.domain), ["small.com", "medium.com"]);
   assert.deepEqual(beatable(list, scores(5.5), "acme.com").map((c) => c.domain), ["small.com", "medium.com", "chain.com"]);
   assert.equal(sizeLimit(null), 4);
+  assert.deepEqual([hasGrown(null), hasGrown(2.6), hasGrown(4)], [false, false, true]);
 });
 
 test("a page is matched to a held search on the same topic only", () => {
