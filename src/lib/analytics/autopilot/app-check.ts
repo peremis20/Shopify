@@ -1,7 +1,10 @@
 import { createHash } from "node:crypto";
 import { ensureSchema, sql } from "../db";
 import type { Connection } from "../connection";
+import { getOverview } from "../overview";
 import { readProfile } from "../profile";
+import { lateDays } from "../simple-screen";
+import type { OverviewResponse } from "../types";
 import { weeklyReportData, type WeeklyReportData } from "./alerts";
 import type { Problem } from "./inspector";
 import { readAccountAutopilot, readPlatformSettings, aiProvider } from "./settings";
@@ -20,6 +23,7 @@ import { hasSecondAi, reviewCustomerView } from "./writer";
  *
  * 1. Rules, every 6 hours: each section loads, loads fast, shows no "NaN"/"undefined"/dashes, agrees with what is
  *    connected, and isn't empty while it is filled on most other sites of the same age.
+ *    The dashboard's numbers are read fresh too: they load, add up, and aren't missing days Google is late with.
  * 2. Once a day, a second AI reads the whole view as a demanding first time customer and lists anything that looks
  *    wrong, and the first AI confirms each point against the data before it counts (nothing guessed is reported).
  *
@@ -158,6 +162,33 @@ export function ruleProblems(input: {
   return out;
 }
 
+/** Whether the dashboard's own numbers load, add up and are up to date, so a wrong headline is found before the owner sees it. */
+export function dashboardProblems(o: Pick<OverviewResponse, "ga" | "gsc"> | null, error: string | null): Problem[] {
+  const out: Problem[] = [];
+  const add = (id: string, text: string, fix: string) => out.push({ id: `app:dash-${id}`, text, fix, who: "watching", platform: true });
+  if (error || !o) {
+    add("fails", `The dashboard's numbers can't load for this site: ${(error ?? "no answer").slice(0, 200)}`, "The platform owner is told, so the cause gets fixed.");
+    return out;
+  }
+  const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
+  const apart = (a: number, b: number) => Math.abs(a - b) > Math.max(3, Math.max(a, b) * 0.05);
+  for (const [id, name, r] of [["ga", "Google Analytics", o.ga], ["gsc", "Search Console", o.gsc]] as const)
+    if (r.status === "error" && !/^Choose a /.test(r.error ?? "")) add(id, `The dashboard couldn't read ${name}: ${(r.error ?? "no reason given").slice(0, 200)}`, "It is read again in 6 hours. If it stays, reconnect Google in Settings.");
+  const gsc = o.gsc.status === "live" ? o.gsc.data : null;
+  if (gsc) {
+    const c = sum(gsc.daily.map((d) => d.clicks));
+    if (apart(c, gsc.totals.clicks.value)) add("clicks", `The dashboard's daily clicks add up to ${c}, but its total says ${gsc.totals.clicks.value}.`, "The code repair agent looks at the cause.");
+    const late = lateDays(gsc.daily);
+    if (late) add("late", `Search Console hasn't reported the last ${late === 1 ? "day" : `${late} days`} of the period yet, so clicks look lower than they are.`, "Nothing to do: Google fills them in, and the dashboard says so meanwhile.");
+  }
+  const ga = o.ga.status === "live" ? o.ga.data : null;
+  if (ga) {
+    const v = sum(ga.daily.map((d) => d.pageViews));
+    if (apart(v, ga.totals.pageViews.value)) add("views", `The dashboard's daily page views add up to ${v}, but its total says ${ga.totals.pageViews.value}.`, "The code repair agent looks at the cause.");
+  }
+  return out;
+}
+
 async function shapeOf(accountId: string, report: WeeklyReportData | null, conn: Connection | null): Promise<Shape> {
   const [counts] = await sql`
     SELECT
@@ -273,6 +304,13 @@ export async function appCheck(accountId: string, conn: Connection | null, opts:
     const verified = await siteVerified(accountId).catch(() => true);
     const autopilotOn = Boolean((await readAccountAutopilot(accountId).catch(() => null))?.enabled);
     const problems = ruleProblems({ report, reportError, reportMs, conn: { ga: Boolean(conn?.gaPropertyId), gsc: Boolean(conn?.gscSiteUrl) }, verified, autopilotOn, shape, age, peers });
+
+    // The dashboard itself, read fresh the way the owner's screen reads it.
+    if (conn) {
+      let dashError: string | null = null;
+      const dash = await within(getOverview(accountId, "28d", conn, "", true, conn.gaExcludeHosts), 45_000, "It took over 45 seconds.").catch((e) => ((dashError = (e as Error).message), null));
+      problems.push(...dashboardProblems(dash, dashError));
+    }
 
     // Act, don't just show: an empty section's agent is put back to work, once a day at most (the backlink search,
     // which spends the site's searches, once a week). Two repairs in a row that didn't fill it: no more repeating,

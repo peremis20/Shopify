@@ -28,6 +28,7 @@ import { Speed } from "./Speed";
 import { ExpertReview } from "./ExpertReview";
 import { SiteAuthority } from "./KeywordResearch";
 import { SortHeader, useSort } from "./sorting";
+import { lateDays } from "@/lib/analytics/simple-screen";
 import { Sparkline } from "./Sparkline";
 import { Card, CardHeader, DeltaBadge, GaLogo, GscLogo, Skeleton, SourceError } from "./ui";
 
@@ -133,13 +134,16 @@ export function DashboardView() {
 
   // Several requests can be on their way at once (another range, a property just changed): only the newest one counts.
   const newest = useRef(0);
-  const load = useCallback(async (key: RangeKey, refresh = false) => {
+  // When numbers were last asked for, whether an answer is still on its way, and quiet tries that failed in a row.
+  const asked = useRef({ at: 0, busy: false, failed: 0 });
+  const load = useCallback(async (key: RangeKey, refresh = false, quiet = false) => {
     const mine = ++newest.current;
+    asked.current = { at: Date.now(), busy: true, failed: quiet ? asked.current.failed : 0 };
     // This tab's last numbers show at once; the new ones replace them quietly when they arrive.
     const keptKey = `dp:overview:${key}`;
     let shown = false;
     // Inside the Shopify admin one tab can switch between stores, so nothing is kept there.
-    if (!refresh && !isEmbedded()) {
+    if (!refresh && !quiet && !isEmbedded()) {
       try {
         const raw = sessionStorage.getItem(keptKey);
         const v = raw ? (JSON.parse(raw) as { at: number; data: OverviewResponse }) : null;
@@ -152,8 +156,10 @@ export function DashboardView() {
         /* nothing kept */
       }
     }
-    setLoading(!shown);
-    setFailed(null);
+    if (!quiet) {
+      setLoading(!shown);
+      setFailed(null);
+    }
     try {
       const res = await fetch(`/api/analytics/overview?range=${key}${refresh ? "&refresh=1" : ""}`);
       const body = await res.json().catch(() => ({}));
@@ -172,15 +178,23 @@ export function DashboardView() {
       setMemberSession(body.account?.role === "member");
       if (newest.current !== mine) return;
       setData(body);
+      setFailed(null);
+      asked.current.failed = 0;
       try {
         if (!isEmbedded()) sessionStorage.setItem(keptKey, JSON.stringify({ at: Date.now(), data: body }));
       } catch {
         /* storage full or blocked */
       }
     } catch (err) {
-      if (newest.current === mine) setFailed(err instanceof Error ? err.message : "Something went wrong");
+      if (newest.current !== mine) return;
+      // A quiet try can fail just because the computer woke up: tried again in a minute, told after three in a row.
+      if (quiet && ++asked.current.failed < 3) asked.current.at = 0;
+      else setFailed(err instanceof Error ? err.message : "Something went wrong");
     } finally {
-      if (newest.current === mine) setLoading(false);
+      if (newest.current === mine) {
+        asked.current.busy = false;
+        setLoading(false);
+      }
     }
   }, []);
 
@@ -188,6 +202,22 @@ export function DashboardView() {
   useEffect(() => {
     load(shownRange);
   }, [shownRange, load]);
+
+  // A page left open keeps up by itself: new numbers every 10 minutes while it is on screen, and on coming back to it.
+  const signedIn = Boolean(data?.account);
+  useEffect(() => {
+    if (!signedIn) return;
+    const again = () => {
+      if (document.visibilityState !== "visible" || !navigator.onLine || asked.current.busy || Date.now() - asked.current.at < 10 * 60_000) return;
+      void load(shownRange, false, true);
+    };
+    const timer = setInterval(again, 60_000);
+    document.addEventListener("visibilitychange", again);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", again);
+    };
+  }, [signedIn, shownRange, load]);
 
   function changeRange(key: RangeKey) {
     setRange(key);
@@ -233,6 +263,8 @@ export function DashboardView() {
 
   const ga = data?.ga;
   const gsc = data?.gsc;
+  // Days Google is late with would read as a fall.
+  const late = gsc?.data ? lateDays(gsc.data.daily) : 0;
   const usingDemo = ga?.status === "demo" || gsc?.status === "demo";
   const connection = data?.connection;
 
@@ -530,7 +562,7 @@ export function DashboardView() {
               label="Organic Search Clicks"
               loading={loading && !data}
               value={gsc?.data && formatNumber(gsc.data.totals.clicks.value)}
-              badge={gsc?.data && <DeltaBadge delta={gsc.data.totals.clicks} />}
+              badge={gsc?.data && !late && <DeltaBadge delta={gsc.data.totals.clicks} />}
               spark={gsc?.data?.daily.map((d) => d.clicks)}
             />
           </div>
@@ -586,8 +618,8 @@ export function DashboardView() {
                 gsc.data && (
                   <>
                     <div className="mb-4 grid grid-cols-2 gap-3 border-b border-dash-line pb-4 sm:grid-cols-4">
-                      <MiniStat label="Total Clicks" value={formatNumber(gsc.data.totals.clicks.value)} badge={<DeltaBadge delta={gsc.data.totals.clicks} />} />
-                      <MiniStat label="Impressions" value={formatNumber(gsc.data.totals.impressions.value)} badge={<DeltaBadge delta={gsc.data.totals.impressions} />} />
+                      <MiniStat label="Total Clicks" value={formatNumber(gsc.data.totals.clicks.value)} badge={!late && <DeltaBadge delta={gsc.data.totals.clicks} />} />
+                      <MiniStat label="Impressions" value={formatNumber(gsc.data.totals.impressions.value)} badge={!late && <DeltaBadge delta={gsc.data.totals.impressions} />} />
                       <MiniStat label="Average CTR" value={formatPct(gsc.data.totals.ctr.value)} badge={<DeltaBadge delta={gsc.data.totals.ctr} />} />
                       <MiniStat label="Avg. Position" value={gsc.data.totals.impressions.value > 0 ? gsc.data.totals.position.value.toFixed(1) : "n/a"} badge={gsc.data.totals.impressions.value > 0 && gsc.data.totals.impressions.previous > 0 ? <DeltaBadge delta={gsc.data.totals.position} lowerIsBetter /> : undefined} />
                     </div>

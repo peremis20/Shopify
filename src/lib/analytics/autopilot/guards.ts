@@ -1,5 +1,6 @@
 import type { Connection } from "../connection";
-import { resolveRange, toIso } from "../dates";
+import { resolveRange, toIso, listDates } from "../dates";
+import { lateDays } from "../simple-screen";
 import { googleRequest } from "../google-auth";
 import { paged } from "./link-fixer";
 import type { StoreAccess } from "./shopify";
@@ -232,20 +233,28 @@ export interface TrafficCheck {
   sharp: boolean;
 }
 
+/** Days in the period, oldest first. Days Google hasn't reported yet are left off the end, so the last week is always seven reported days. */
+export function weekAgainstUsual(days: { clicks: number; impressions: number }[]): TrafficCheck {
+  const known = days.slice(0, days.length - lateDays(days));
+  const sum = (xs: { clicks: number }[]) => xs.reduce((s, r) => s + r.clicks, 0);
+  const before = known.slice(0, -7);
+  const recentWeek = sum(known.slice(-7));
+  const usualWeek = before.length ? sum(before) / (before.length / 7) : 0;
+  const drop = usualWeek ? Math.max(0, 1 - recentWeek / usualWeek) : 0;
+  return { recentWeek, usualWeek: Math.round(usualWeek), drop, sharp: usualWeek >= 20 && drop >= 0.4 };
+}
+
 /** Last 7 days of Google clicks against the 4 weeks before. Sharp: down 40% or more from a usual week of 20+ clicks. */
 export async function trafficCheck(conn: Connection): Promise<TrafficCheck> {
   const end = new Date(Date.now() - 3 * 864e5);
   const start = new Date(end.getTime() - 34 * 864e5);
-  const d = await gsc<{ rows?: { keys: string[]; clicks: number }[] }>(conn, {
+  const d = await gsc<{ rows?: { keys: string[]; clicks: number; impressions: number }[] }>(conn, {
     startDate: toIso(start),
     endDate: toIso(end),
     dimensions: ["date"],
     rowLimit: 100,
   });
-  const cutoff = toIso(new Date(end.getTime() - 6 * 864e5));
-  const rows = d.rows ?? [];
-  const recentWeek = rows.filter((r) => r.keys[0] >= cutoff).reduce((s, r) => s + r.clicks, 0);
-  const usualWeek = rows.filter((r) => r.keys[0] < cutoff).reduce((s, r) => s + r.clicks, 0) / 4;
-  const drop = usualWeek ? Math.max(0, 1 - recentWeek / usualWeek) : 0;
-  return { recentWeek, usualWeek: Math.round(usualWeek), drop, sharp: usualWeek >= 20 && drop >= 0.4 };
+  // Search Console leaves out days with nothing, so they are filled in as empty.
+  const rows = new Map((d.rows ?? []).map((r) => [r.keys[0], r]));
+  return weekAgainstUsual(listDates({ start: toIso(start), end: toIso(end) }).map((day) => ({ clicks: rows.get(day)?.clicks ?? 0, impressions: rows.get(day)?.impressions ?? 0 })));
 }

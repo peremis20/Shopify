@@ -340,7 +340,7 @@ async function creatorStats(accountId: string): Promise<Map<string, { visits: nu
   const conn = await getConnection(accountId).catch(() => null);
   if (conn?.gaPropertyId) {
     const { current } = resolveRange("90d", 1);
-    const rows = await campaignStats({ kind: "oauth", refreshToken: conn.refreshToken }, conn.gaPropertyId, current, "instagram", "creator").catch((e) => {
+    const rows = await campaignStats({ kind: "oauth", refreshToken: conn.refreshToken }, conn.gaPropertyId, current, "instagram", "creator", conn.gaExcludeHosts).catch((e) => {
       console.warn(`creator stats not read for account ${accountId}: ${(e as Error).message}`);
       return null;
     });

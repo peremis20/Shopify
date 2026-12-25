@@ -1,3 +1,4 @@
+import { hostsOf } from "./connection";
 import { lookup } from "dns/promises";
 import { ensureSchema, sql } from "./db";
 
@@ -141,12 +142,6 @@ const cleanAbout = (v: unknown): BusinessAbout | null => {
   const out = Object.fromEntries(ABOUT_FIELDS.map((k) => [k, typeof o[k] === "string" ? String(o[k]).trim().slice(0, 400) : ""])) as unknown as BusinessAbout;
   return ABOUT_FIELDS.some((k) => out[k]) ? out : null;
 };
-
-const hostsOf = (v: string | null | undefined) =>
-  (v ?? "")
-    .split(",")
-    .map((h) => h.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, ""))
-    .filter(Boolean);
 
 /** A bare domain from anything a person or an API gives: "https://www.Shop.com/x" becomes "shop.com". */
 export function bareDomain(input: string | null | undefined): string | null {

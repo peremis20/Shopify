@@ -1,6 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { getConnection, type Connection } from "../connection";
 import { ensureSchema, sql } from "../db";
+import { allOf, excludedHostsFilter } from "../ga4";
 import { googleRequest } from "../google-auth";
 import { readProfile } from "../profile";
 import { NOT_PROSPECTS, upsertProspects, type Prospect } from "./backlinks";
@@ -303,9 +304,9 @@ async function aiVisits(conn: Connection): Promise<AiVisibility["visits"]> {
         { startDate: "56daysAgo", endDate: "29daysAgo", name: "before" },
       ],
       metrics: [{ name: "sessions" }],
-      dimensionFilter: {
+      dimensionFilter: allOf(excludedHostsFilter(conn.gaExcludeHosts), {
         filter: { fieldName: "sessionSource", stringFilter: { matchType: "PARTIAL_REGEXP", value: "chatgpt|openai|perplexity|claude\\.ai|gemini\\.google|copilot", caseSensitive: false } },
-      },
+      }),
     },
   );
   const of = (name: string) => (r.rows ?? []).filter((x) => x.dimensionValues[0]?.value === name).reduce((n, x) => n + (Number(x.metricValues[0]?.value) || 0), 0);

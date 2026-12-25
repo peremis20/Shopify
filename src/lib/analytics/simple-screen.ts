@@ -20,7 +20,19 @@ export function direction(c: Pick<Delta, "value" | "previous">): "up" | "down" |
   return diff > 0 ? "up" : "down";
 }
 
-export function headline(c: Pick<Delta, "value" | "previous">, comparable = true): { title: string; text: string } {
+/** Days at the end of the period Google hasn't filled in yet, on a site that normally shows up every day. Empty days would read as a fall. */
+export function lateDays(daily: { impressions: number }[]): number {
+  let late = 0;
+  while (late < daily.length && daily[daily.length - 1 - late].impressions === 0) late++;
+  const rest = daily.slice(0, daily.length - late);
+  const seen = rest.filter((d) => d.impressions > 0).length;
+  // A site hidden from Google or barely showing has empty days of its own: more than three days is told as the fall it looks like, never explained away.
+  return late >= 1 && late <= 3 && rest.length >= 14 && seen >= rest.length * 0.9 ? late : 0;
+}
+
+export function headline(c: Pick<Delta, "value" | "previous">, comparable = true, late = 0): { title: string; text: string } {
+  if (late > 0 && direction(c) === "down")
+    return { title: "Google's numbers are running late", text: `${clicks(c.value)} so far, and ${late === 1 ? "one day is" : `${late} days are`} still missing. It was ${n(c.previous)} in the four weeks before.` };
   // A property with no data before these four weeks has nothing to go up or down from.
   if (!comparable) return c.value ? { title: "Google is sending you visitors", text: `Google sent you ${clicks(c.value)} in four weeks. There isn't a full four weeks before to compare with yet.` } : { title: "No clicks from Google yet", text: "New sites often take a few weeks to show up." };
   const d = direction(c);

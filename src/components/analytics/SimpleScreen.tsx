@@ -7,7 +7,7 @@ import type { LeadView } from "@/lib/analytics/autopilot/leads";
 import type { AutopilotSettingsView } from "@/lib/analytics/autopilot/settings";
 import type { RankWatchRow } from "@/lib/analytics/autopilot/tracking";
 import type { AutopilotChange } from "@/lib/analytics/autopilot/types";
-import { direction, headline, moves, needs, nextKeywords, needsTitle, rankNote, searchMetrics, visitMetrics, weekChanges, type Metric, type Need } from "@/lib/analytics/simple-screen";
+import { direction, headline, lateDays, moves, needs, nextKeywords, needsTitle, rankNote, searchMetrics, visitMetrics, weekChanges, type Metric, type Need } from "@/lib/analytics/simple-screen";
 import type { Opportunity } from "@/lib/analytics/seo-types";
 import type { OverviewResponse } from "@/lib/analytics/types";
 import { AiRecommends } from "./AiRecommends";
@@ -25,6 +25,12 @@ const WRAP = "mx-auto w-full max-w-[1072px]";
 const PAD = "px-5 sm:px-10 lg:px-16";
 const H2 = "text-[26px] font-bold leading-tight tracking-tight sm:text-[28px]";
 const SHOWN = 5;
+
+const updatedAt = (iso: string) => {
+  const d = new Date(iso);
+  const time = d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+  return d.toDateString() === new Date().toDateString() ? `today at ${time}` : `${d.toLocaleDateString("en-US", { month: "short", day: "numeric" })} at ${time}`;
+};
 
 type Loaded<T> = T | null | "failed";
 const got = <T,>(v: Loaded<T>): T | null => (v === "failed" ? null : v);
@@ -91,7 +97,8 @@ export function SimpleScreen({ data, loading, failed, onGo, onMenu, onSettings, 
   const note = rankNote(ranks, got(problems) ?? []);
   const requests = got(leads) ?? [];
   const comparable = gsc?.data?.comparable !== false && (gsc?.data?.totals.impressions.previous ?? 0) > 0;
-  const head = total ? headline(total, comparable) : null;
+  const late = gsc?.data ? lateDays(gsc.data.daily) : 0;
+  const head = total ? headline(total, comparable, late) : null;
   const domain = settings?.website?.domain ?? settings?.shopDomain ?? null;
   // The report goes out by itself only while the autopilot and its emails are on.
   const emailed = Boolean(!member && settings?.enabled && settings.emailAlerts && settings.alertEmail && settings.emailReady);
@@ -132,7 +139,7 @@ export function SimpleScreen({ data, loading, failed, onGo, onMenu, onSettings, 
                 <>
                   <h1 className="text-balance text-[38px] font-bold leading-[1.05] tracking-tight sm:text-[56px]">{head.title}</h1>
                   <p className="max-w-[30em] text-[19px] text-[#33402F]">{head.text}</p>
-                  {gsc && <p className="text-[15px] text-[#5B5F58]">{formatRange(gsc.range)}</p>}
+                  {gsc && <p className="text-[15px] text-[#5B5F58]">{formatRange(gsc.range)}. Google reports about 3 days late.{data?.generatedAt ? ` Updated ${updatedAt(data.generatedAt)}.` : ""}</p>}
                   {failed && <p role="alert" className="text-[15px]">These are your last saved numbers. The new ones didn&apos;t load. <button onClick={onRetry} className="min-h-11 font-semibold text-[#0F6B2F] underline">Try again</button></p>}
                 </>
               ) : failed ? (
@@ -151,7 +158,7 @@ export function SimpleScreen({ data, loading, failed, onGo, onMenu, onSettings, 
                 </>
               )}
             </div>
-            {total && comparable && direction(total) !== "none" && <Bars before={total.previous} now={total.value} />}
+            {total && comparable && !late && direction(total) !== "none" && <Bars before={total.previous} now={total.value} />}
           </div>
           {gsc?.data && total && total.value > 0 && (
             <div className="space-y-3">
@@ -171,9 +178,9 @@ export function SimpleScreen({ data, loading, failed, onGo, onMenu, onSettings, 
       {fourWeeks && (gsc || ga) && (
         <div className={`py-9 sm:py-12 ${PAD}`}>
           <div className={`${WRAP} grid grid-cols-1 gap-x-[72px] gap-y-11 md:grid-cols-2`}>
-            <Source title="Google search" from="Google Search Console" why={why(fourWeeks.gsc, "Google Search Console")} items={gsc?.data ? searchMetrics(gsc.data) : null}
+            <Source title="Google search" from={gsc ? `Google Search Console, ${formatRange(gsc.range)}` : "Google Search Console"} why={why(fourWeeks.gsc, "Google Search Console")} items={gsc?.data ? searchMetrics(late ? { ...gsc.data, comparable: false } : gsc.data) : null}
               chart={gsc?.data && gsc.data.totals.impressions.value > 0 && <DayChart label="Times you showed up on Google" dates={gsc.data.daily.map((d) => d.date)} values={gsc.data.daily.map((d) => d.impressions)} />} />
-            <Source title="Your website" from="Google Analytics" why={why(fourWeeks.ga, "Google Analytics")} items={ga?.data ? visitMetrics(ga.data) : null}
+            <Source title="Your website" from={ga ? `Google Analytics, ${formatRange(ga.range)}` : "Google Analytics"} why={why(fourWeeks.ga, "Google Analytics")} items={ga?.data ? visitMetrics(ga.data) : null}
               chart={ga?.data && ga.data.totals.users.value > 0 && <DayChart color={SITE} label="People on your site" dates={ga.data.daily.map((d) => d.date)} values={ga.data.daily.map((d) => d.users)} />} />
           </div>
         </div>

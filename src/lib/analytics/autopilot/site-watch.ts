@@ -1,6 +1,7 @@
 import tls from "node:tls";
 import type { Connection } from "../connection";
 import { resolveRange } from "../dates";
+import { allOf, excludedHostsFilter } from "../ga4";
 import { ensureSchema, sql } from "../db";
 import { googleRequest, hasScope, type GoogleAuth } from "../google-auth";
 import { publicFetch } from "../profile";
@@ -229,18 +230,20 @@ async function gaSessions(conn: Connection, signal?: AbortSignal): Promise<{ goo
   const auth: GoogleAuth = { kind: "oauth", refreshToken: conn.refreshToken };
   const { current } = resolveRange("28d", 3);
   const url = `https://analyticsdata.googleapis.com/v1beta/properties/${conn.gaPropertyId}:runReport`;
+  const hosts = excludedHostsFilter(conn.gaExcludeHosts);
   const [google, all, recent] = await Promise.all([
     googleRequest<Rows>(auth, url, {
       dateRanges: [{ startDate: current.start, endDate: current.end }],
       metrics: [{ name: "sessions" }],
-      dimensionFilter: { andGroup: { expressions: [
+      dimensionFilter: allOf(
+        hosts,
         { filter: { fieldName: "sessionSource", stringFilter: { value: "google" } } },
         { filter: { fieldName: "sessionMedium", stringFilter: { value: "organic" } } },
-      ] } },
+      ),
     }, {}, undefined, signal),
-    googleRequest<Rows>(auth, url, { dateRanges: [{ startDate: current.start, endDate: current.end }], metrics: [{ name: "sessions" }] }, {}, undefined, signal),
+    googleRequest<Rows>(auth, url, { dateRanges: [{ startDate: current.start, endDate: current.end }], metrics: [{ name: "sessions" }], dimensionFilter: hosts }, {}, undefined, signal),
     // The 3 full days before yesterday, so a day Google is still processing isn't read as empty.
-    googleRequest<Rows>(auth, url, { dateRanges: [{ startDate: "4daysAgo", endDate: "2daysAgo" }], metrics: [{ name: "sessions" }] }, {}, undefined, signal),
+    googleRequest<Rows>(auth, url, { dateRanges: [{ startDate: "4daysAgo", endDate: "2daysAgo" }], metrics: [{ name: "sessions" }], dimensionFilter: hosts }, {}, undefined, signal),
   ]);
   return { google28: firstNumber(google), all28: firstNumber(all), last3: firstNumber(recent), from: current.start };
 }

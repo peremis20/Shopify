@@ -12,7 +12,16 @@ export interface Connection {
   email?: string;
   gaPropertyId?: string;
   gscSiteUrl?: string;
+  /** Other websites sharing the Analytics tag, left out of every number read with this connection. Kept in the site profile. */
+  gaExcludeHosts?: string[];
 }
+
+/** A saved comma separated list of websites as bare hosts. */
+export const hostsOf = (v: string | null | undefined) =>
+  (v ?? "")
+    .split(",")
+    .map((h) => h.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, ""))
+    .filter(Boolean);
 
 export const STATE_COOKIE = "insights_oauth_state";
 
@@ -23,8 +32,9 @@ export async function getConnection(accountId: string | null | undefined): Promi
   if (!accountId || !(await signInAvailable())) return null;
   await ensureSchema();
   const [row] = await sql`
-    SELECT refresh_token_enc, email, ga_property_id, gsc_site_url
-    FROM insights_account_google WHERE account_id = ${accountId}`;
+    SELECT g.refresh_token_enc, g.email, g.ga_property_id, g.gsc_site_url, p.ga_exclude_hosts
+    FROM insights_account_google g LEFT JOIN insights_account_profile p ON p.account_id = g.account_id
+    WHERE g.account_id = ${accountId}`;
   if (!row?.refresh_token_enc) return null;
   const refreshToken = decrypt(row.refresh_token_enc, await tokenSecret());
   if (!refreshToken) return null;
@@ -33,6 +43,7 @@ export async function getConnection(accountId: string | null | undefined): Promi
     email: row.email ?? undefined,
     gaPropertyId: row.ga_property_id ?? undefined,
     gscSiteUrl: row.gsc_site_url ?? undefined,
+    gaExcludeHosts: hostsOf(row.ga_exclude_hosts),
   };
 }
 

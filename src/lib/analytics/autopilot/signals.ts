@@ -1,5 +1,6 @@
 import type { Connection } from "../connection";
 import { toIso } from "../dates";
+import { allOf, excludedHostsFilter } from "../ga4";
 import { googleRequest, type GoogleAuth } from "../google-auth";
 import type { Opportunity } from "../seo-types";
 
@@ -98,7 +99,7 @@ export async function pageValues(conn: Connection): Promise<Map<string, PageValu
       dateRanges: [{ startDate: "28daysAgo", endDate: "yesterday" }],
       dimensions: [{ name: "landingPage" }],
       metrics: [{ name: "sessions" }, { name: "engagementRate" }, { name: "keyEvents" }, { name: "purchaseRevenue" }],
-      dimensionFilter: { filter: { fieldName: "sessionDefaultChannelGroup", stringFilter: { value: "Organic Search" } } },
+      dimensionFilter: allOf(excludedHostsFilter(conn.gaExcludeHosts), { filter: { fieldName: "sessionDefaultChannelGroup", stringFilter: { value: "Organic Search" } } }),
       limit: 1000,
     }
   );
@@ -151,6 +152,7 @@ export async function weekResults(conn: Connection): Promise<WeekResults | null>
   type Rows = { rows?: { dimensionValues: { value: string }[]; metricValues: { value: string }[] }[]; metadata?: { currencyCode?: string } };
   const url = `https://analyticsdata.googleapis.com/v1beta/properties/${conn.gaPropertyId}:runReport`;
   const metrics = [{ name: "sessions" }, { name: "keyEvents" }, { name: "ecommercePurchases" }, { name: "purchaseRevenue" }];
+  const dimensionFilter = excludedHostsFilter(conn.gaExcludeHosts);
   // Channels and referring sites are asked separately, so a long list of sites never cuts the channel totals short.
   const [byChannel, bySource] = await Promise.all([
     googleRequest<Rows>(auth, url, {
@@ -160,12 +162,14 @@ export async function weekResults(conn: Connection): Promise<WeekResults | null>
       ],
       dimensions: [{ name: "sessionDefaultChannelGroup" }],
       metrics,
+      dimensionFilter,
       limit: 100,
     }),
     googleRequest<Rows>(auth, url, {
       dateRanges: [{ startDate: "7daysAgo", endDate: "yesterday" }],
       dimensions: [{ name: "sessionSource" }],
       metrics,
+      dimensionFilter,
       orderBys: [{ metric: { metricName: "sessions" }, desc: true }],
       limit: 1000,
     }),

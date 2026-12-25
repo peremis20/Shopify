@@ -46,8 +46,8 @@ type Filter = Record<string, unknown>;
  * them in its profile, e.g. "sakshijewelers.com"). A hostname matches itself
  * and its subdomains.
  */
-export function excludedHostsFilter(hosts: string[]): Filter | undefined {
-  if (!hosts.length) return undefined;
+export function excludedHostsFilter(hosts: string[] | undefined): Filter | undefined {
+  if (!hosts?.length) return undefined;
   return {
     notExpression: {
       orGroup: {
@@ -59,7 +59,7 @@ export function excludedHostsFilter(hosts: string[]): Filter | undefined {
   };
 }
 
-function allOf(...filters: (Filter | undefined)[]): Filter | undefined {
+export function allOf(...filters: (Filter | undefined)[]): Filter | undefined {
   const list = filters.filter((f): f is Filter => Boolean(f));
   if (list.length <= 1) return list[0];
   return { andGroup: { expressions: list } };
@@ -342,10 +342,11 @@ export async function campaignStats(
   range: { start: string; end: string },
   source: string,
   medium: string,
+  excludeHosts: string[] = [],
 ): Promise<Map<string, { visits: number; signups: number; sales: number; revenue: number }>> {
   const url = `https://analyticsdata.googleapis.com/v1beta/properties/${id}:runReport`;
   const exact = (fieldName: string, value: string): Filter => ({ filter: { fieldName, stringFilter: { matchType: "EXACT", value } } });
-  const tagged = allOf(exact("sessionSource", source), exact("sessionMedium", medium));
+  const tagged = allOf(exact("sessionSource", source), exact("sessionMedium", medium), excludedHostsFilter(excludeHosts));
   const [sessions, signups] = await Promise.all([
     googleRequest<Ga4Report>(auth, url, {
       dateRanges: [{ startDate: range.start, endDate: range.end }],

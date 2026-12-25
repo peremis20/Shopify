@@ -1,4 +1,5 @@
 import { ensureSchema, sql } from "../db";
+import { allOf, excludedHostsFilter } from "../ga4";
 import { googleRequest, type GoogleAuth } from "../google-auth";
 import { isRisky } from "./claims";
 import { isSabbath } from "./sabbath";
@@ -96,26 +97,30 @@ type Report = { rows?: { dimensionValues?: { value: string }[]; metricValues?: {
 const n = (r: { metricValues?: { value: string }[] }, i: number) => Number(r.metricValues?.[i]?.value ?? 0) || 0;
 
 /** The site's own Google Analytics for the last 28 days: visits, the funnel, and each product's steps. */
-export async function readAnalytics(refreshToken: string, propertyId: string): Promise<Pick<ConversionNumbers, "sessions" | "funnel" | "products">> {
+export async function readAnalytics(refreshToken: string, propertyId: string, excludeHosts: string[] = []): Promise<Pick<ConversionNumbers, "sessions" | "funnel" | "products"> & { productsRead: boolean }> {
   const auth: GoogleAuth = { kind: "oauth", refreshToken };
   const url = `https://analyticsdata.googleapis.com/v1beta/properties/${propertyId}:runReport`;
   const range = [{ startDate: "28daysAgo", endDate: "yesterday" }];
+  const hosts = excludedHostsFilter(excludeHosts);
+  let productsRead = true;
   const [total, events, items] = await Promise.all([
-    googleRequest<Report>(auth, url, { dateRanges: range, metrics: [{ name: "sessions" }] }),
+    googleRequest<Report>(auth, url, { dateRanges: range, metrics: [{ name: "sessions" }], dimensionFilter: hosts }),
     googleRequest<Report>(auth, url, {
       dateRanges: range,
       dimensions: [{ name: "eventName" }],
       metrics: [{ name: "totalUsers" }],
-      dimensionFilter: { filter: { fieldName: "eventName", inListFilter: { values: FUNNEL_EVENTS.map((e) => e.event) } } },
+      dimensionFilter: allOf(hosts, { filter: { fieldName: "eventName", inListFilter: { values: FUNNEL_EVENTS.map((e) => e.event) } } }),
     }),
     googleRequest<Report>(auth, url, {
       dateRanges: range,
       dimensions: [{ name: "itemName" }],
       metrics: [{ name: "itemsViewed" }, { name: "itemsAddedToCart" }, { name: "itemsCheckedOut" }, { name: "itemsPurchased" }],
+      dimensionFilter: hosts,
       orderBys: [{ metric: { metricName: "itemsViewed" }, desc: true }],
       limit: 15,
     }).catch((e) => {
       // Item numbers need ecommerce tracking; without them the funnel still counts.
+      productsRead = false;
       console.warn(`conversion: product numbers not read: ${(e as Error).message}`);
       return { rows: [] } as Report;
     }),
@@ -125,7 +130,7 @@ export async function readAnalytics(refreshToken: string, propertyId: string): P
   const products = (items.rows ?? [])
     .map((r) => ({ name: String(r.dimensionValues?.[0]?.value ?? ""), viewed: n(r, 0), carts: n(r, 1), checkouts: n(r, 2), bought: n(r, 3) }))
     .filter((p) => p.name && p.name !== "(not set)" && p.viewed > 0);
-  return { sessions: total.rows?.[0] ? n(total.rows[0], 0) : 0, funnel, products };
+  return { sessions: total.rows?.[0] ? n(total.rows[0], 0) : 0, funnel, products, productsRead };
 }
 
 export interface StoreProduct {
@@ -383,12 +388,14 @@ export async function conversionPass(accountId: string, deadline: number): Promi
 
   const conn = await getConnection(accountId).catch(() => null);
   const ga = conn?.gaPropertyId
-    ? await byDeadline(readAnalytics(conn.refreshToken, conn.gaPropertyId), deadline - 70_000).catch((e) => {
+    ? await byDeadline(readAnalytics(conn.refreshToken, conn.gaPropertyId, conn.gaExcludeHosts), deadline - 70_000).catch((e) => {
         console.error(`conversion: Analytics not read for ${accountId}: ${(e as Error).message}`);
         issues.push("Google Analytics couldn't be read this week.");
         return null;
       })
     : null;
+  // Leaving out other sites on the tag needs a filter Analytics may refuse for product numbers: said, not hidden.
+  if (ga && !ga.productsRead && conn?.gaExcludeHosts?.length) issues.push("Product numbers couldn't be read from Google Analytics this week.");
   let sales = shopify ? await byDeadline(salesFor(accountId), deadline - 60_000).catch(() => null) : null;
   // Sales kept from before paid online orders were counted: read them fresh once.
   if (shopify && sales && sales !== "access" && sales.paidOnline === undefined) {

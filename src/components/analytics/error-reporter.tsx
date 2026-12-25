@@ -44,7 +44,7 @@ export function installErrorReporter(): void {
       if (own && res.status >= 500) reportClientError("request", `${url.split("?")[0]} answered ${res.status}`);
       return res;
     } catch (err) {
-      if (own && (err as Error)?.name !== "AbortError") reportClientError("request", `${url.split("?")[0]} failed: ${(err as Error)?.message ?? err}`);
+      if (own && navigator.onLine && (err as Error)?.name !== "AbortError") reportClientError("request", `${url.split("?")[0]} failed: ${(err as Error)?.message ?? err}`);
       throw err;
     }
   };
