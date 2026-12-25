@@ -324,6 +324,11 @@ export const PART_FIX: Record<Part, { name: string; fix: (detail: string) => str
           : "It tries again by itself. Write the email on a site by hand meanwhile.",
     workaround: "Each site on the Backlinks list still has Write the email.",
   },
+  "ai-visibility": {
+    name: "The AI visibility check",
+    fix: (d) => (/OpenAI didn't accept|No ChatGPT model/i.test(d) ? "Check the OpenAI key in Platform keys." : "It tries again by itself."),
+    workaround: "Last week's answers stay on the dashboard.",
+  },
   "idea-finder": {
     name: "The Idea finder (new searches from Google)",
     fix: (d) => (/keyword planner/i.test(d) ? "Check the Keywords Everywhere key and its credits in Platform keys, so new searches can be measured." : "It tries again in 6 hours by itself. Nothing to do unless it keeps happening."),

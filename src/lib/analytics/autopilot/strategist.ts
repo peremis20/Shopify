@@ -1,4 +1,5 @@
 import { readAuthorityPlan } from "./authority-coach";
+import { readAiVisibility, topSources } from "./ai-visibility";
 import { readIdeas } from "./idea-finder";
 import { lessons, measuredResults } from "./results";
 import { salesFor } from "./shopify-sales";
@@ -198,6 +199,15 @@ async function gatherFacts(accountId: string, conn: Connection | null, ourDomain
         fresh.map((i) => `"${i.keyword}" (${i.monthlySearches === null ? "searches unknown" : `${i.monthlySearches}/mo`}, ${label[i.source]})`).join("; ")
     );
     fresh.forEach((i) => known.add(i.keyword));
+  }
+  const ai = await readAiVisibility(accountId).catch(() => null);
+  if (ai?.answers.length) {
+    const missing = ai.keywords.filter((k) => ai.answers.some((a) => a.keyword === k) && !ai.answers.some((a) => a.keyword === k && a.named));
+    lines.push(
+      `AI assistants (${[...new Set(ai.answers.map((a) => a.assistant))].join(" and ")}) asked ${ai.at.slice(0, 10)}: the business is named in ${ai.answers.filter((a) => a.named).length} of ${ai.answers.length} answers.` +
+        (missing.length ? ` Not named for: ${missing.map((k) => `"${k}"`).join(", ")}.` : "") +
+        ` Websites they relied on most: ${topSources(ai.answers).map((s) => s.domain).join(", ") || "none"}.`
+    );
   }
   if (found?.questions.length) lines.push(`Questions people ask on Google about these topics: ${found.questions.slice(0, 8).join(" | ")}`);
   const ideas = kws.filter((k) => k.role !== "support" && !targets.some((t) => t.keyword === k.keyword) && reach(k.keyword, k.monthlySearches, k.difficulty)).slice(0, 15);

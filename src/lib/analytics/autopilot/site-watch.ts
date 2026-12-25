@@ -48,10 +48,10 @@ export const daysLeft = (n: number) => (n <= 0 ? "today" : `in ${n} ${n === 1 ? 
 // ---------- pure checks, tested ----------
 
 /**
- * Whether robots.txt shuts Google out of the whole site. Google follows its own group when there is one ("Googlebot"),
+ * Whether robots.txt shuts Google (or another crawler, by its lower case name) out of the whole site. A crawler follows its own group when there is one ("Googlebot"),
  * else the group for every crawler ("*"); only a "Disallow: /" with no Allow rule beside it closes the whole site.
  */
-export function robotsBlocksAll(text: string): boolean {
+export function robotsBlocksAll(text: string, bot = "googlebot"): boolean {
   const groups: { agents: string[]; rules: { allow: boolean; path: string }[] }[] = [];
   let cur: (typeof groups)[number] | null = null;
   for (const raw of text.replace(/^﻿/, "").split(/\r?\n/)) {
@@ -69,7 +69,7 @@ export function robotsBlocksAll(text: string): boolean {
       cur.rules.push({ allow: field === "allow", path: value });
     }
   }
-  const group = groups.find((g) => g.agents.includes("googlebot")) ?? groups.find((g) => g.agents.includes("*"));
+  const group = groups.find((g) => g.agents.includes(bot)) ?? groups.find((g) => g.agents.includes("*"));
   if (!group) return false;
   return group.rules.some((r) => !r.allow && r.path === "/") && !group.rules.some((r) => r.allow && r.path);
 }

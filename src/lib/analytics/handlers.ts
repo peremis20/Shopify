@@ -1,5 +1,6 @@
 import { accountsDueForAuthorityCoach, markAuthorityTried, readAuthorityPlan, runAuthorityCoach } from "./autopilot/authority-coach";
 import { markSharePosted, readShareKits } from "./autopilot/share-kit";
+import { accountsDueForAiVisibility, aiVisibilityWaiting, askAgainWithChatGpt, checkOpenAiKey, markAiVisibilityTried, readAiVisibility, runAiVisibility, topSources } from "./autopilot/ai-visibility";
 import { accountsDueForIdeas, markIdeasTried, runIdeaFinder } from "./autopilot/idea-finder";
 import { accountsDueForBrokenLinks, markBrokenLinksChecked, runBrokenLinks } from "./autopilot/broken-links";
 import { siteFor } from "./autopilot/site-source";
@@ -1238,6 +1239,13 @@ export const teamBoard = (req: Request) => withAccount(req, async (account) => j
 export const authorityPlanReport = (req: Request) => withAccount(req, async (account) => json({ plan: await readAuthorityPlan(account.id) }));
 
 /** What the Inspector found: problems, what agents repaired, and what needs the owner. */
+/** Whether AI assistants recommend this business, for the dashboard. */
+export const aiVisibilityReport = (req: Request) =>
+  withAccount(req, async (account) => {
+    const [v, p, waiting, [pilot]] = await Promise.all([readAiVisibility(account.id), readPlatformSettings(), aiVisibilityWaiting(account.id), sql`SELECT enabled FROM insights_account_autopilot WHERE account_id = ${account.id}`]);
+    return json({ visibility: v && { ...v, answers: v.answers.map(({ sources, ...a }) => ({ ...a, sources: sources.length })), sources: topSources(v.answers) }, canAsk: Boolean(p.anthropicKey || p.openaiKey), on: Boolean(pilot?.enabled), waiting, chatgpt: Boolean(p.openaiKey) });
+  });
+
 export const inspectorReport = (req: Request) =>
   withAccount(req, async (account) => {
     const conn = await getConnection(account.id);
@@ -1450,6 +1458,7 @@ export const savePlatform = (req: Request) =>
     const str = (k: string) => (typeof b[k] === "string" ? b[k] : undefined);
     await savePlatformSettings({
       anthropicKey: str("anthropicKey"),
+      openaiKey: str("openaiKey"),
       groqKey: str("groqKey"),
       serperKey: str("serperKey"),
       pagespeedKey: str("pagespeedKey"),
@@ -1514,6 +1523,14 @@ export const savePlatform = (req: Request) =>
     if (p.oprKey && (str("oprKey")?.trim() || failing("openpagerank"))) {
       const ok = await checkOprKey(p.oprKey).then(() => true, (e) => (note(e), false));
       if (ok && !process.env.OPR_API_KEY) await clearPlatformProblem("service:openpagerank");
+    }
+    if (p.openaiKey && (str("openaiKey")?.trim() || failing("ai-visibility"))) {
+      const ok = await checkOpenAiKey(p.openaiKey).then(() => true, (e) => (note(e), false));
+      if (ok) {
+        await report("ai-visibility", true);
+        await clearPlatformProblem("service:ai-visibility");
+        if (str("openaiKey")?.trim()) await askAgainWithChatGpt().catch(note);
+      }
     }
     if (p.keKey && (str("keKey")?.trim() || failing("keywords-everywhere"))) {
       const ok = await checkKeKey(p.keKey).then(() => true, (e) => (note(e), false));
@@ -2128,6 +2145,16 @@ export async function autopilotTick(): Promise<Response> {
       const r = await forSite(accountId, () => runIdeaFinder(accountId, domain)).catch((e) => ((failure = e), console.error(`idea finder failed: ${message(e)}`), null));
       if (r) results.push(`account ${accountId} ideas: ${r.note}`);
       else await markIdeasTried(accountId, failure).catch(() => undefined);
+    }
+    // AI visibility: once a week per site, whether AI assistants recommend it, ahead of the Strategist so its plan knows.
+    for (const accountId of late() ? [] : await accountsDueForAiVisibility(1).catch((e) => (console.error(`ai visibility list failed: ${message(e)}`), []))) {
+      const conn = await getConnection(accountId).catch(() => null);
+      const profile = await readProfile(accountId).catch(() => null);
+      const domain = conn?.gscSiteUrl ? domainOf(conn.gscSiteUrl) : (profile?.siteDomain ?? "");
+      let failure: unknown = null;
+      const r = await forSite(accountId, () => runAiVisibility(accountId, domain)).catch((e) => ((failure = e), console.error(`ai visibility failed: ${message(e)}`), null));
+      if (r) results.push(`account ${accountId} AI visibility: ${r.note}`);
+      else await markAiVisibilityTried(accountId, failure).catch(() => undefined);
     }
     // The Strategist plans each site's week (one site per hour, so AI use stays small).
     for (const accountId of late() ? [] : await accountsDueForStrategy(1)) {

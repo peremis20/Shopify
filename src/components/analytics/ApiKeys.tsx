@@ -19,6 +19,7 @@ const key = (k: string) => [{ key: k, label: "API key" }];
 const TOOLS: Tool[] = [
   { name: "Groq", use: "Writes titles and text", site: "console.groq.com", has: "hasGroq", fields: key("groqKey") },
   { name: "Claude", use: "Checks what was written", site: "console.anthropic.com", has: "hasAnthropic", fields: key("anthropicKey") },
+  { name: "ChatGPT", use: "Asks ChatGPT if it recommends you", site: "platform.openai.com", has: "hasOpenai", fields: key("openaiKey") },
   { name: "Serper", use: "Checks your place on Google", site: "serper.dev", has: "hasSerper", fields: key("serperKey") },
   { name: "Keywords Everywhere", use: "Shows how many people search", site: "keywordseverywhere.com", has: "hasKe", fields: key("keKey") },
   { name: "PageSpeed", use: "Measures how fast pages load", site: "console.cloud.google.com", has: "hasPagespeed", fields: key("pagespeedKey") },

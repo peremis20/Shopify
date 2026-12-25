@@ -86,6 +86,10 @@ Analyze the website → find traffic opportunities → create content and improv
 
 The app's job is to take what a site already has that works and push it higher. A page that isn't working or ranking gets fixed; when an edit doesn't lift it, the next one tries something different. No piles of new articles: a site must never look like spam. New articles are off by default (`articlesPerWeek` 0) and only written when the owner turns them on.
 
+## Being recommended by AI (from the owner)
+
+This is the biggest goal: when buyers ask ChatGPT, Claude and other assistants what to buy, they should name the site's products. Every week `autopilot/ai-visibility.ts` asks the assistants the site's own buyer searches without saying who is asking, records whether the business is named, and acts on it: pages for the misses are worked on first, pages the assistants rely on go to outreach. Honest means only: facts already on the page, real reviews and real mentions. Never hidden text or instructions to AI, planted reviews or fake lists. No one can promise an AI recommendation, and one answer is a reading, not proof.
+
 ## Releasing
 
 `npm run build:neon` (it runs `npm test` first; a failing test stops the release), commit and push, then point the `release` row in `insights_settings` at the new commit (url, sha256 of `neon/insights/release/server.mjs`, assets). The function picks it up within a minute.

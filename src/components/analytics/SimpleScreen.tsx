@@ -10,6 +10,7 @@ import type { AutopilotChange } from "@/lib/analytics/autopilot/types";
 import { direction, headline, moves, needs, nextKeywords, needsTitle, rankNote, searchMetrics, visitMetrics, weekChanges, type Metric, type Need } from "@/lib/analytics/simple-screen";
 import type { Opportunity } from "@/lib/analytics/seo-types";
 import type { OverviewResponse } from "@/lib/analytics/types";
+import { AiRecommends } from "./AiRecommends";
 import { isEmbedded } from "./embedded-client";
 import { formatRange } from "./format";
 import { Leads } from "./Leads";
@@ -164,6 +165,8 @@ export function SimpleScreen({ data, loading, failed, onGo, onMenu, onSettings, 
       <div className={`bg-[#F7F3EC] font-dash text-base ${PAD} [&:has(>div:empty)]:hidden`}>
         <div className={`${WRAP} [&:not(:empty)]:py-6`}>{children}</div>
       </div>
+
+      <AiRecommends refresh={data?.generatedAt} admin={(data?.account?.admin ?? false) && !member} onKeys={() => onGo("keys")} />
 
       {fourWeeks && (gsc || ga) && (
         <div className={`py-9 sm:py-12 ${PAD}`}>

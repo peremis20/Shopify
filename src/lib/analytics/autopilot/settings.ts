@@ -16,6 +16,8 @@ import { decrypt, encrypt } from "../secrets";
 
 export interface PlatformSettings {
   anthropicKey?: string;
+  /** OpenAI, only to ask ChatGPT whether it recommends a site (ai-visibility.ts); it never writes. */
+  openaiKey?: string;
   /** Google Gemini, usable instead of Claude. */
   geminiKey?: string;
   /** Groq (open models with a free tier), usable instead of Claude. */
@@ -82,7 +84,7 @@ export interface AutopilotSettingsView extends AccountAutopilot {
   emailReady?: boolean;
   platformReady: boolean;
   /** Only filled in for admins. */
-  platform?: { hasAnthropic: boolean; hasGemini: boolean; hasGroq: boolean; hasMistral: boolean; hasCerebras: boolean; hasGithub: boolean; hasSerper: boolean; hasPagespeed: boolean; hasOpr: boolean; hasKe: boolean; hasHunter: boolean; keCredits: number | null; keLeft: number | null; keSpent: number | null; hasShopifyApp: boolean; hasThreads: boolean; hasFacebook: boolean; hasEmail: boolean; aiLimit: number | null; searchLimit: number | null };
+  platform?: { hasAnthropic: boolean; hasOpenai: boolean; hasGemini: boolean; hasGroq: boolean; hasMistral: boolean; hasCerebras: boolean; hasGithub: boolean; hasSerper: boolean; hasPagespeed: boolean; hasOpr: boolean; hasKe: boolean; hasHunter: boolean; keCredits: number | null; keLeft: number | null; keSpent: number | null; hasShopifyApp: boolean; hasThreads: boolean; hasFacebook: boolean; hasEmail: boolean; aiLimit: number | null; searchLimit: number | null };
 }
 
 const PLATFORM_KEY = "platform_autopilot";
@@ -112,6 +114,7 @@ export async function readPlatformSettings(): Promise<PlatformSettings> {
   }
   return {
     anthropicKey: process.env.ANTHROPIC_API_KEY || stored.anthropicKey,
+    openaiKey: process.env.OPENAI_API_KEY || stored.openaiKey,
     groqKey: process.env.GROQ_API_KEY || stored.groqKey,
     serperKey: process.env.SERPER_API_KEY || stored.serperKey,
     pagespeedKey: process.env.PAGESPEED_API_KEY || stored.pagespeedKey,
@@ -249,7 +252,7 @@ export async function autopilotView(accountId: string, admin: boolean): Promise<
     platformReady: platformReady(platform),
     emailReady: Boolean(platform.resendKey),
     platform: admin
-      ? { hasAnthropic: Boolean(platform.anthropicKey), hasGemini: Boolean(platform.geminiKey), hasGroq: Boolean(platform.groqKey), hasMistral: Boolean(platform.mistralKey), hasCerebras: Boolean(platform.cerebrasKey), hasGithub: Boolean(platform.githubModelsKey), hasSerper: Boolean(platform.serperKey), hasPagespeed: Boolean(platform.pagespeedKey), hasOpr: Boolean(platform.oprKey), hasKe: Boolean(platform.keKey), hasHunter: Boolean(platform.hunterApiKey), keCredits: platform.keMonthlyCredits ?? null, ...(await keCreditInfo(Boolean(platform.keKey))), hasEmail: Boolean(platform.resendKey), aiLimit: platform.aiMonthlyLimit ?? null, searchLimit: platform.searchMonthlyLimit ?? null, hasShopifyApp: Boolean(platform.shopifyClientId && platform.shopifyClientSecret), hasThreads: Boolean(platform.threadsAppId && platform.threadsAppSecret), hasFacebook: Boolean(platform.facebookAppId && platform.facebookAppSecret) }
+      ? { hasAnthropic: Boolean(platform.anthropicKey), hasOpenai: Boolean(platform.openaiKey), hasGemini: Boolean(platform.geminiKey), hasGroq: Boolean(platform.groqKey), hasMistral: Boolean(platform.mistralKey), hasCerebras: Boolean(platform.cerebrasKey), hasGithub: Boolean(platform.githubModelsKey), hasSerper: Boolean(platform.serperKey), hasPagespeed: Boolean(platform.pagespeedKey), hasOpr: Boolean(platform.oprKey), hasKe: Boolean(platform.keKey), hasHunter: Boolean(platform.hunterApiKey), keCredits: platform.keMonthlyCredits ?? null, ...(await keCreditInfo(Boolean(platform.keKey))), hasEmail: Boolean(platform.resendKey), aiLimit: platform.aiMonthlyLimit ?? null, searchLimit: platform.searchMonthlyLimit ?? null, hasShopifyApp: Boolean(platform.shopifyClientId && platform.shopifyClientSecret), hasThreads: Boolean(platform.threadsAppId && platform.threadsAppSecret), hasFacebook: Boolean(platform.facebookAppId && platform.facebookAppSecret) }
       : undefined,
   };
 }
