@@ -467,7 +467,8 @@ Rewrite only what sounds machine made:
 - the same tidy shape every time (a FAQ, takeaways or summary that the piece doesn't need)
 - cute asides, filler sentences, sentences that all have the same length and rhythm
 Keep every fact exactly as given and add no new facts, numbers, names or quotes. If it already reads naturally, return it unchanged.`;
-  const out = await askJson<{ sectionHtml: string }>(reviewer, prompt, EDIT_SCHEMA);
+  const out = await orOwner(askJson<{ sectionHtml: string }>(reviewer, prompt, EDIT_SCHEMA), null);
+  if (!out) return dropBlocks(html, (text) => hasAiTell(text), true);
   const edited = cleanHtml(polish(out.sectionHtml ?? ""));
   // The edit is checked again like the draft was: if it added a number the page doesn't have, a claim or an
   // unsourced line, or emptied the section, the checked text from before the edit is kept instead.
@@ -832,6 +833,8 @@ async function askChat<T>(svc: ChatService, apiKey: string, system: string, prom
           break;
         }
         if (!aiBusy(res.status)) throw new Error(`${svc.name} request failed: ${lastError}`);
+        // At a limit, asking the same model again only fails again: the next model, then askJson waits it out.
+        if (res.status === 429 && restFor(lastError)) break modes;
       }
     }
   }
@@ -906,6 +909,29 @@ export async function endRest(kinds: string[]): Promise<void> {
   );
 }
 
+/** A limit that clears this soon is waited out: handing the work to the next service would use up the one that checks it. */
+export const SHORT_REST = 60_000;
+/** The most one piece of work waits for short limits in all: little while someone may be watching, more on schedule. */
+const MAX_WAIT = 45_000;
+const MAX_WAIT_SCHEDULED = 2 * 60_000;
+const scheduled = new AsyncLocalStorage<boolean>();
+/** Scheduled work nobody is waiting for on screen: it may wait longer for a busy service. */
+export const onSchedule = <T>(work: () => Promise<T>): Promise<T> => scheduled.run(true, work);
+const waited = new WeakMap<object, number>();
+/** A checker shares the waiting time of the work it checks. */
+const waitsWith = new WeakMap<object, object>();
+/** Waits out a short limit. False when it is too long, or this run has waited enough. */
+async function waitOut(ai: AiProvider, kind: string): Promise<boolean> {
+  const left = ((await restingUntil())[kind] ?? 0) - Date.now();
+  if (left <= 0) return true;
+  const chain = waitsWith.get(chainOf(ai)) ?? chainOf(ai);
+  const soFar = waited.get(chain) ?? 0;
+  if (left > SHORT_REST || soFar + left > (scheduled.getStore() ? MAX_WAIT_SCHEDULED : MAX_WAIT)) return false;
+  waited.set(chain, soFar + left);
+  await pause(left + 250);
+  return true;
+}
+
 /** Asks the main AI, and each backup in turn if it fails. */
 async function askJson<T>(ai: AiProvider, prompt: string, schema: Record<string, unknown>, light = false): Promise<T> {
   // Counted against the site being worked on; past its monthly limit this throws and the work waits.
@@ -913,26 +939,34 @@ async function askJson<T>(ai: AiProvider, prompt: string, schema: Record<string,
   const errors: string[] = [];
   const system = rulesFor(ai.site);
   const part = ai.role === "review" ? "ai-review" : "ai";
-  const until = await restingUntil();
   for (const one of [ai, ...(ai.backups ?? [])]) {
-    if ((until[one.kind] ?? 0) > Date.now()) {
-      errors.push(`${one.kind} is resting until ${new Date(until[one.kind]).toISOString().slice(11, 16)} UTC after reaching its limit.`);
-      continue;
-    }
-    try {
-      const out = await askOne<T>(one, system, prompt, schema, light);
-      // Remembered for this run's work, so the service that wrote is never picked to check it.
-      if (ai.role !== "review") noteWriter(ai, one.kind);
-      void report(part, true);
-      return out;
-    } catch (err) {
-      const msg = (err as Error).message;
-      errors.push(msg);
-      const ms = restFor(msg);
-      if (ms) await rest(one.kind, ms);
+    // A second try only after a short limit was waited out.
+    for (let attempt = 0; attempt < 2; attempt++) {
+      if (!(await waitOut(ai, one.kind))) {
+        const until = (await restingUntil())[one.kind] ?? Date.now();
+        errors.push(`${one.kind} is resting until ${new Date(until).toISOString().slice(11, 16)} UTC after reaching its limit.`);
+        break;
+      }
+      try {
+        const out = await askOne<T>(one, system, prompt, schema, light);
+        // Remembered for this run's work, so the service that wrote is never picked to check it.
+        if (ai.role !== "review") noteWriter(ai, one.kind);
+        // A service that was passed over is seen in the log, with its reason.
+        if (errors.length) console.warn(`${one.kind} answered for ${part} after: ${errors.join(" ").slice(0, 600)}`);
+        void report(part, true);
+        return out;
+      } catch (err) {
+        const msg = (err as Error).message;
+        errors.push(msg);
+        const ms = restFor(msg);
+        if (ms) await rest(one.kind, ms);
+        if (!ms || ms > SHORT_REST) break;
+      }
     }
   }
   void report(part, false, errors.join(" "));
+  // The checker went down after the work was written: the owner is the check, where that is allowed.
+  if (ai.role === "review") throw ownerReview.getStore() ? new OwnerChecks() : new CheckerLost(`${errors.join(" ")} The next run will try again.`);
   throw new Error(`${errors.join(" ")} The next run will try again.`);
 }
 
@@ -2230,6 +2264,10 @@ class OwnerChecks extends Error {
     super("The owner checks this before it goes live.");
   }
 }
+/** The second AI stopped answering while it checked. */
+class CheckerLost extends Error {}
+/** True when work stopped only because no second AI could check it. */
+export const lostSecondAi = (e: unknown): boolean => e instanceof CheckerLost || (e as Error)?.message === NO_SECOND_AI;
 /**
  * The services that wrote with this provider chain. Copies of a provider ({ ...ai, site }) share its backups list, so
  * that list ties a run's writer and checker together; aiProvider makes a fresh one for each run or request.
@@ -2241,17 +2279,18 @@ export function noteWriter(ai: AiProvider, kind: string) {
   set.add(kind);
   wrote.set(chainOf(ai), set);
 }
-const restingNow = (kind: string) => (resting?.until[kind] ?? 0) > Date.now();
+/** A short limit is waited out (askJson), so that service still counts as free. */
+const restingNow = (kind: string) => (resting?.until[kind] ?? 0) > Date.now() + SHORT_REST;
 
 /**
- * Who may check work from this chain: another service than the one that writes it. The writer is the first service not
- * resting (with Groq at its limit, Claude writes), and any service that already wrote in this chain is out too.
+ * Who may check work from this chain: any service that didn't write in it. Before anything is written, the writer is
+ * the first service not resting (with Groq at its limit, Claude writes).
  */
 export function checkersFor(ai: AiProvider): AiProvider[] {
   const chain = [ai, ...(ai.backups ?? [])];
   const writer = chain.find((o) => !restingNow(o.kind))?.kind ?? ai.kind;
-  const done = wrote.get(chainOf(ai));
-  return (ai.backups ?? []).filter((o) => o.kind !== ai.kind && o.kind !== writer && !done?.has(o.kind) && !restingNow(o.kind));
+  const done = wrote.get(chainOf(ai)) ?? new Set([writer]);
+  return chain.filter((o) => !done.has(o.kind) && !restingNow(o.kind)).map(({ kind, key }) => ({ kind, key }));
 }
 export const hasSecondAi = (ai: AiProvider | null | undefined): boolean => Boolean(ai && checkersFor(ai).length);
 /**
@@ -2262,10 +2301,26 @@ export const ownerApproves = async <T>(ai: AiProvider | null | undefined, work: 
   if (ai) await restingUntil().catch(() => undefined);
   return hasSecondAi(ai) ? work() : ownerReview.run(true, work);
 };
+/**
+ * Runs work with a second AI's check, or with the owner as the check when none is free, also when the second AI is
+ * lost half way (a daily limit reached mid run). `owner` true: nothing of it may go live before the owner says yes.
+ */
+export const checkedOrOwner = async <T>(ai: AiProvider, work: (owner: boolean) => Promise<T>): Promise<{ out: T; owner: boolean }> => {
+  await loadRests();
+  if (hasSecondAi(ai)) {
+    try {
+      // Not inside an owner checked run's rules: here a missing check must stop the work, never pass it.
+      return { out: await ownerReview.run(false, () => work(false)), owner: false };
+    } catch (e) {
+      if (!lostSecondAi(e)) throw e;
+    }
+  }
+  return { out: await ownerReview.run(true, () => work(true)), owner: true };
+};
 /** Reads which services are resting, so hasSecondAi is current (it is synchronous and reads what was last loaded). */
 export const loadRests = (): Promise<unknown> => restingUntil().catch(() => undefined);
 /** The second AI's verdict, or `pass` when the owner is the check. */
-const orOwner = <T>(p: Promise<T>, pass: T): Promise<T> => p.catch((e) => (e instanceof OwnerChecks ? pass : Promise.reject(e)));
+const orOwner = <T, P = T>(p: Promise<T>, pass: P): Promise<T | P> => p.catch((e) => (e instanceof OwnerChecks ? pass : Promise.reject(e)));
 
 export const NO_SECOND_AI =
   "A second AI from another service has to check this work, and none is free: only one AI service is set up, or the other one wrote it while the first rests at its limit. With a key for both Claude and Groq in Platform keys it goes ahead on its own; until then, changes wait for your approval.";
@@ -2292,7 +2347,9 @@ export function reviewerOf(ai: AiProvider, keepSite = true): AiProvider {
     throw new Error(NO_SECOND_AI);
   }
   // Marked working only when the checker really answers (askJson), so an outage is never hidden.
-  return { ...others[0], site: keepSite ? ai.site : undefined, backups: others.slice(1), role: "review" };
+  const backups = others.slice(1);
+  waitsWith.set(backups, waitsWith.get(chainOf(ai)) ?? chainOf(ai));
+  return { ...others[0], site: keepSite ? ai.site : undefined, backups, role: "review" };
 }
 
 /**
@@ -2495,7 +2552,7 @@ export async function reviewProspects(
     if (e instanceof OwnerChecks) return { keep: prospects.map(() => true) };
     throw e;
   }
-  const out = await askJson<{ keep: number[] }>(
+  const out = await orOwner(askJson<{ keep: number[] }>(
     reviewer,
     `Another agent found these sites as backlink prospects for ${ourSite}. Check each one before the owner spends time on it.
 ${prospects.map((p, i) => `[${i}] ${p.domain} (${p.kind}, topic "${p.topic}"): "${p.title}". ${p.snippet.slice(0, 200)}`).join("\n")}
@@ -2506,7 +2563,7 @@ Return in "keep" the numbers of the sites worth contacting: a real site or publi
       properties: { keep: { type: "array", items: { type: "integer" } } },
       required: ["keep"],
     }, true
-  );
+  ), { keep: prospects.map((_, i) => i) });
   const keep = new Set((out.keep ?? []).map(Number));
   return { keep: prospects.map((_, i) => keep.has(i)) };
 }
@@ -2621,6 +2678,13 @@ const VIEW_FACTS = [
   "Moves the Strategist or the Authority Coach drop after their critic's check were rightly dropped as unsupported.",
 ].map((f) => `- ${f}`).join("\n");
 
+/** The same services without the one that did the first part. */
+const otherThan = (ai: AiProvider, kind: string): AiProvider => {
+  const [first, ...backups] = [ai, ...(ai.backups ?? [])].filter((o) => o.kind !== kind).map(({ kind: k, key }) => ({ kind: k, key }));
+  if (!first) throw new Error(NO_SECOND_AI);
+  return { ...first, backups };
+};
+
 export async function reviewCustomerView(ai: AiProvider, view: string, usualSections: string[]): Promise<{ text: string; fix: string }[]> {
   const schema = {
     type: "object",
@@ -2647,7 +2711,7 @@ List each real problem: text (one short plain sentence a person understands), fi
   if (!issues.length) return [];
   // The first AI confirms each point against the data before it counts; never the reviewer's own provider, so the check stays independent.
   const checked = await askJson<{ keep: boolean[] }>(
-    { ...ai, site: undefined, backups: (ai.backups ?? []).filter((b) => b.kind !== reviewer.kind) },
+    otherThan(ai, reviewer.kind),
     `Another AI reviewed a customer's view of an app and reported the problems below. For each, answer true only if the JSON clearly shows it is real, false if it is guessed, wrong, only the app working as described below, about a field named in "shortenedByChecker" (cut by the checker, not the app), or just a new or small site that the page already explains.
 
 How the app is meant to work:

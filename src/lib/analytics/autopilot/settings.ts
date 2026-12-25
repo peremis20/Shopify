@@ -156,8 +156,9 @@ export async function savePlatformSettings(patch: PlatformSettings): Promise<voi
  */
 export function aiProvider(p: PlatformSettings): AiProvider | null {
   const all: AiProvider[] = [];
-  // Groq writes first (it costs least) and Claude checks it; while Groq rests at its limit, Claude writes and the
-  // owner approves that work, since Claude never checks its own (reviewerOf).
+  // Groq writes first (it costs least) and Claude checks it; a limit that clears within a minute is waited
+  // out. While Groq rests longer, Claude writes and the owner approves that work, since Claude never checks its own
+  // (reviewerOf). When Claude had to write one piece and Groq is free again, Groq checks it.
   if (p.groqKey) all.push({ kind: "groq", key: p.groqKey });
   if (p.anthropicKey) all.push({ kind: "claude", key: p.anthropicKey });
   // Only the services that proved reliable: the free Mistral, Cerebras, GitHub Models and Gemini plans ran out too

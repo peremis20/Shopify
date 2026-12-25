@@ -34,7 +34,7 @@ import { lessons, measuredResults } from "./results";
 import { googleUpdates, updatesDuring, type GoogleUpdate } from "./google-updates";
 import { expireReviews } from "./expert-review";
 import { askGoogleToRecrawl } from "./recrawl";
-import { blocksOf, dropBlocks, hasSecondAi, ownerApproves, writeImprovement, writeInternalLink, type PageImprovement } from "./writer";
+import { blocksOf, checkedOrOwner, dropBlocks, lostSecondAi, onSchedule, writeImprovement, writeInternalLink, type PageImprovement } from "./writer";
 
 /**
  * The SEO autopilot. Each run: measure older changes and undo the ones that
@@ -971,10 +971,14 @@ export const OWNER_APPROVAL = "Waiting for your approval: no second AI checks th
 
 export async function runAutopilot(accountId: string, conn: Connection | null, trigger: Trigger): Promise<RunResult> {
   const ai = aiProvider(await readPlatformSettings());
-  return ownerApproves(ai, () => runAutopilotChecked(accountId, conn, trigger, !hasSecondAi(ai)));
+  if (!ai) return runAutopilotChecked(accountId, conn, trigger, true);
+  // What the first pass already made, so going on with the owner as the check never makes it twice.
+  const made = { article: false };
+  const run = async () => (await checkedOrOwner(ai, (owner) => runAutopilotChecked(accountId, conn, trigger, owner, made))).out;
+  return trigger === "schedule" ? onSchedule(run) : run();
 }
 
-async function runAutopilotChecked(accountId: string, conn: Connection | null, trigger: Trigger, owner: boolean): Promise<RunResult> {
+async function runAutopilotChecked(accountId: string, conn: Connection | null, trigger: Trigger, owner: boolean, made = { article: false }): Promise<RunResult> {
   await ensureSchema();
   const [acct, platform] = await Promise.all([readAccountAutopilot(accountId), readPlatformSettings()]);
   if (trigger === "schedule" && !acct.enabled) return { run: null, message: "Autopilot is turned off." };
@@ -1025,6 +1029,9 @@ async function runAutopilotChecked(accountId: string, conn: Connection | null, t
   let status = "done";
   let changed = false;
   let previewOut: AutopilotPreview | undefined;
+  let goOn: Error | null = null;
+  /** From here on the page itself is being changed, so the run is never started over. */
+  let applying = false;
   try {
     // No verdicts while this site's clicks have just fallen sharply (a site problem or penalty, not the change).
     // Google updates don't stop measuring: changes measured across one are never undone and are kept apart.
@@ -1052,7 +1059,7 @@ async function runAutopilotChecked(accountId: string, conn: Connection | null, t
       ? `Google clicks fell ${Math.round(traffic.drop * 100)}% last week (${traffic.recentWeek} against a usual ${traffic.usualWeek}). New changes are on hold until that settles; check Search Console for a Google update or a site problem.`
       : null;
     // A new article for a chosen search no page covers yet (within the weekly number).
-    if (!preview && !capped && !brake) {
+    if (!preview && !capped && !brake && !made.article) {
       const posted = await nextNewArticle({
         accountId,
         site: access,
@@ -1064,6 +1071,7 @@ async function runAutopilotChecked(accountId: string, conn: Connection | null, t
         perWeek: acct.articlesPerWeek,
       }).catch((e) => (summary.push(`New article not written: ${(e as Error).message}`), null));
       if (posted) {
+        made.article = true;
         await logChange({
           accountId,
           runId,
@@ -1161,6 +1169,7 @@ async function runAutopilotChecked(accountId: string, conn: Connection | null, t
         };
         summary.push(`Preview: ${describe(cand).replace(/^(Defended|Pushed|Improved)/, (w) => `would have ${w.toLowerCase()}`)}. ${changes.length} change${changes.length === 1 ? "" : "s"} planned, nothing written.`);
       } else {
+        applying = true;
         const done = await applyPlan(ctx, runId, plan);
         // Held for the owner's approval: nothing changed on the site yet, so no recrawl and no control.
         if (done.length && ctx.site.writer && !owner) changed = true;
@@ -1185,8 +1194,11 @@ async function runAutopilotChecked(accountId: string, conn: Connection | null, t
       }
     }
   } catch (err) {
-    status = "failed";
-    summary.push((err as Error).message);
+    // The second AI was lost before the page was changed: the same work goes on with the owner as the check
+    // (checkedOrOwner) instead of the run stopping here.
+    if (!owner && !applying && lostSecondAi(err)) goOn = err as Error;
+    status = goOn ? "done" : "failed";
+    summary.push(goOn ? "No second AI was free to check the work, so it goes on in the next run and waits for your approval." : (err as Error).message);
   }
   // Pages changed on the site: tell Google now instead of waiting for its next visit.
   // Counted from what this run really changed on the site, not from suggestions.
@@ -1200,7 +1212,7 @@ async function runAutopilotChecked(accountId: string, conn: Connection | null, t
     if (said) summary.push(said);
   }
   // Each new article gets social posts and a short video script for the owner to share (one per run, checked by a second AI).
-  if (!preview && status !== "failed") {
+  if (!preview && status !== "failed" && !goOn) {
     const shared = await makeNextShareKit(accountId, ai, brand, ctx.ourDomain).catch((e) => `Social posts not written yet: ${(e as Error).message}`);
     if (shared) summary.push(shared);
     // Only when the owner turned on automatic posting to their own Threads: one post per run, a few a week at most.
@@ -1218,6 +1230,8 @@ async function runAutopilotChecked(accountId: string, conn: Connection | null, t
     UPDATE insights_autopilot_runs SET finished_at = now(), status = ${status}, summary = ${summary.join(" ")}
     WHERE id = ${runId} RETURNING *`;
   if (!preview) await sql`DELETE FROM insights_settings WHERE key = ${lock}`.catch((e) => console.error(`run lock not released: ${(e as Error).message}`));
+  // The lock is free again, so checkedOrOwner starts the owner checked run now.
+  if (goOn) throw goOn;
   return { run: toRun(run), message: summary.join(" "), preview: previewOut };
 }
 
@@ -1556,7 +1570,7 @@ async function rescueSome(
         targets.find((t) => t.page === url && t.role !== "support")?.keyword ??
         kws.find((k) => k.page === url && k.role !== "support")?.keyword ??
         page.title;
-      const imp = await ownerApproves(ai, () => writeImprovement(ai, page, { query, position: 0, impressions: 0, mode: "climb" }, [], true, true));
+      const { out: imp, owner } = await checkedOrOwner(ai, () => writeImprovement(ai, page, { query, position: 0, impressions: 0, mode: "climb" }, [], true, true));
       // A section the writer itself says misses what searchers want is never added (and it skipped the second AI's check).
       if (!imp.intentMatch) continue;
       // Only the new section is used; the guard drops anything that repeats this or another page.
@@ -1567,7 +1581,7 @@ async function rescueSome(
       const block = wrap(blockId, section);
       const reason = "Index rescue: Google crawled this page but left it out of its index, so a substantial new section was added to make it more useful and distinct.";
       // With the owner as the check, the section waits for their approval instead of going live.
-      if (!hasSecondAi(baseAi)) {
+      if (owner) {
         await replaceWaiting(accountId, url, "content");
         await logChange({
           accountId,

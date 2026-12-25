@@ -2,7 +2,7 @@ import { ensureSchema, sql } from "../db";
 import { plainText } from "./guards";
 import type { AiProvider } from "./settings";
 import { report } from "./status";
-import { hasSecondAi, loadRests, ownerApproves, writeShareKit, type ShareKit } from "./writer";
+import { checkedOrOwner, writeShareKit, type ShareKit } from "./writer";
 
 /**
  * Share kits: for each new article the autopilot publishes, social posts for each channel and a short video script,
@@ -112,11 +112,13 @@ export async function makeNextShareKit(accountId: string, ai: AiProvider, brand:
   const { title, text } = article;
   const summary = text.split(/(?<=[.?!])\s+/).slice(0, 3).join(" ");
   let kit: ShareKit;
-  await loadRests();
-  const checkedBy = hasSecondAi(ai) ? "ai" : "owner";
+  let checkedBy: "ai" | "owner";
   try {
     // The owner posts these themselves, so with one AI service the owner is the second check.
-    kit = await ownerApproves(ai, () => writeShareKit(ai, { title, url: String(next.page_url), summary, text, brand, site: site || "this site" }));
+    // Marked "ai" only when a second AI really checked it: only those may post by themselves.
+    const done = await checkedOrOwner(ai, () => writeShareKit(ai, { title, url: String(next.page_url), summary, text, brand, site: site || "this site" }));
+    kit = done.out;
+    checkedBy = done.owner ? "owner" : "ai";
   } catch (e) {
     await saveTries(accountId, { ...tries, [String(next.id)]: (tries[String(next.id)] ?? 0) + 1 });
     void report("share-kit", false, (e as Error).message);
