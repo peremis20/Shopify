@@ -58,7 +58,7 @@ export interface PlatformSettings {
 export interface AccountAutopilot {
   enabled: boolean;
   maxPagesPerWeek: number;
-  /** New articles the autopilot may post a week (1 to 7). */
+  /** New articles the autopilot may post a week (0 to 7). 0, the default for new sites: only improve what is already there. */
   articlesPerWeek: number;
   allowContent: boolean;
   /** The weekly report and urgent alerts by email (on unless the owner turns them off). */
@@ -183,7 +183,7 @@ export async function readAccountAutopilot(accountId: string): Promise<AccountAu
   return {
     enabled: yes(row?.enabled),
     maxPagesPerWeek: Number(row?.max_pages_per_week ?? 4),
-    articlesPerWeek: Number(row?.articles_per_week ?? 1),
+    articlesPerWeek: Number(row?.articles_per_week ?? 0),
     allowContent: row ? yes(row.allow_content) : true,
     emailAlerts: row?.email_alerts == null ? true : yes(row.email_alerts),
     shopDomain: row?.shop_domain ?? undefined,
@@ -199,7 +199,7 @@ export async function saveAccountAutopilot(
   const next = {
     enabled: patch.enabled ?? cur.enabled,
     max: Math.min(14, Math.max(1, Math.round(patch.maxPagesPerWeek ?? cur.maxPagesPerWeek))),
-    articles: Math.min(7, Math.max(1, Math.round(patch.articlesPerWeek ?? cur.articlesPerWeek))),
+    articles: Math.min(7, Math.max(0, Math.round(patch.articlesPerWeek ?? cur.articlesPerWeek))),
     allowContent: patch.allowContent ?? cur.allowContent,
     emailAlerts: patch.emailAlerts ?? cur.emailAlerts,
     shop: patch.shopDomain !== undefined ? patch.shopDomain || null : cur.shopDomain ?? null,

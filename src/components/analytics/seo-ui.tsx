@@ -189,8 +189,10 @@ export function RankForThis({ keyword, monthlySearches, label = "Rank for this" 
                 first: title, description, a new section and links from your other articles. It&rsquo;s checked on Google
                 every day in Rank tracker.
               </>
+            ) : result.articlesPerWeek === 0 ? (
+              <>No page on your site is about this yet. New articles are off, so nothing is written for it. You can change that in Autopilot settings.</>
             ) : (
-              <>No page on your site is about this yet, so the autopilot will write a new article for it from what ranks on Google page 1 and post it to your blog (up to 3 new articles a week, set in Autopilot). It&rsquo;s checked on Google daily in Rank tracker.</>
+              <>No page on your site is about this yet, so the autopilot will write a new article for it from what ranks on Google page 1 and post it to your blog (the weekly number is set in Autopilot). It&rsquo;s checked on Google daily in Rank tracker.</>
             )}
           </p>
           {result.pageOne?.length > 0 && (

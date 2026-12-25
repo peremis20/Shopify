@@ -227,8 +227,8 @@ export function ensureSchema(): Promise<void> {
       last_run_at timestamptz
     )`;
     await sql`ALTER TABLE insights_account_autopilot ADD COLUMN IF NOT EXISTS articles_per_week integer NOT NULL DEFAULT 3`;
-    // One new article a week by default, to keep AI use low; sites still on the old default of 3 move to 1 once.
-    await sql`ALTER TABLE insights_account_autopilot ALTER COLUMN articles_per_week SET DEFAULT 1`;
+    // New sites start by improving the pages they have (0 new articles); sites still on the old default of 3 moved to 1 once.
+    await sql`ALTER TABLE insights_account_autopilot ALTER COLUMN articles_per_week SET DEFAULT 0`;
     {
       const [done] = await sql`SELECT key FROM insights_settings WHERE key = 'articles_default_1'`;
       if (!done) {

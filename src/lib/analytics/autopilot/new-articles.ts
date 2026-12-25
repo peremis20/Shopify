@@ -12,7 +12,7 @@ import { writeNewArticle, type NewArticle } from "./writer";
 
 /**
  * New articles for searches no page on the site covers yet (picked with
- * "Rank for this"). At most the owner's weekly number (1 by default, spread
+ * "Rank for this"). At most the owner's weekly number (none by default, spread
  * at least a day apart), since a burst of new pages on a health site looks
  * like mass produced content to Google. The article is planned from
  * Google page one, written and checked like every other change, then:
@@ -126,6 +126,8 @@ export async function nextNewArticle(opts: {
   perWeek: number;
 }): Promise<PostedArticle | null> {
   const { accountId, site } = opts;
+  // The owner wants the pages they have improved, not more of them.
+  if (opts.perWeek <= 0) return null;
   if (!opts.platform.serperKey || (await notDue(accountId, opts.perWeek))) return null;
   // Searches the owner chose that no page covers, the ones with room on page one first.
   const all = await readTargets(accountId);

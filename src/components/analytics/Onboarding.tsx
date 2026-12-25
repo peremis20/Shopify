@@ -338,10 +338,10 @@ function Finish({ status, busy, act, onLater, onPreview }: { status: Status; bus
       <p className="text-dash-muted">Your first site check is running now. Once the autopilot is on, every week it:</p>
       <ul className="list-disc space-y-1 pl-5 text-dash-muted">
         <li>Improves up to 4 pages for your searches, the most specific ones first: titles, the summary Google shows, a new section and links from your other articles</li>
-        <li>Writes up to 3 new articles for searches no page covers yet, planned from what ranks on Google page 1</li>
+        <li>Tries a different approach on pages that stay stuck. It only writes new articles if you turn that on</li>
         <li>Checks where you stand on Google every day and undoes changes that don&apos;t help</li>
         {status.platform && status.platform !== "shopify" && status.platform !== "wordpress" && (
-          <li>Sends what it can&apos;t change on your site itself (new sections and articles) to your fix list, ready to paste</li>
+          <li>Sends what it can&apos;t change on your site itself (like new sections) to your fix list, ready to paste</li>
         )}
       </ul>
       <p className="text-dash-muted">You can change both numbers in Autopilot settings, and undo any change.</p>

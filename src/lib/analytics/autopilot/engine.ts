@@ -482,6 +482,60 @@ export function pickControl(cand: Candidate, cands: Candidate[], blocked: (c: Ca
 /** Targets tried per run when the writer finds a page can't match what searchers want. */
 const MAX_WRITES_PER_RUN = 3;
 
+/** An earlier edit moved the page up by at least this many places, or it counts as stuck. */
+const LIFTED_BY = 0.5;
+export interface PastEdit {
+  field: string;
+  after: string | null;
+  from: number | null;
+  /** The place after four weeks; "gone" when the search was checked and the page wasn't in the top 10. */
+  to: number | "gone" | null;
+  /** A Google update ran while it was measured. */
+  across?: boolean;
+}
+/**
+ * What to tell the writer when the page's last measured edit didn't lift it: what was tried, so the next edit is a
+ * different one. Null when it did lift the page, or Google had too little data to say. An edit measured during a
+ * Google update counts too (nothing is undone here, only tried differently), and the brief says so.
+ */
+export function stuckBrief(last: PastEdit[]): string | null {
+  const judged = last.filter((e) => e.from !== null && e.to !== null);
+  if (!judged.length || judged.some((e) => typeof e.to === "number" && e.to <= e.from! - LIFTED_BY)) return null;
+  const place = (n: number | "gone" | null) => (n === "gone" || n === OFF_PAGE_ONE ? "not on page one" : `place ${Number(n).toFixed(0)}`);
+  const tried = judged.map((e) => `${e.field.replace("_", " ")}${e.after && e.field !== "content" ? ` "${e.after.replace(/<[^>]+>/g, " ").trim().slice(0, 160)}"` : ""}`);
+  const update = judged.some((e) => e.across) ? " Google was rolling out an update at the time, so the edit may not be the cause." : "";
+  return `The last edit to this page didn't lift it (${place(judged[0].from)} before, ${place(judged[0].to)} after).${update} Already tried: ${tried.join("; ")}. Don't repeat it or reword it. Take a different approach: answer what the pages above it answer and this one doesn't.`;
+}
+
+async function stuckNote(accountId: string, page: string, notes: string[]): Promise<string | null> {
+  const rows = await sql`
+    SELECT field, after_value, baseline_position, result_position, evaluated_at, across_update, note, created_at FROM insights_autopilot_changes
+    WHERE account_id = ${accountId} AND page_url = ${page} AND status IN ('applied', 'kept', 'reverted')
+      AND field IN ('meta_title', 'meta_description', 'content', 'heading')
+    ORDER BY created_at DESC LIMIT 4`.catch((e) => {
+    console.error(`past edits not read: ${(e as Error).message}`);
+    notes.push("Past edits to this page couldn't be read, so this edit was written without them.");
+    return [];
+  });
+  // The newest edit isn't measured yet: too early to call the page stuck.
+  if (!rows.length || !rows[0].evaluated_at) return null;
+  // Only the newest round of edits: a round is written within one run.
+  const newest = Date.parse(String(rows[0].created_at));
+  const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
+  return stuckBrief(
+    rows
+      .filter((r) => newest - Date.parse(String(r.created_at)) < 3_600_000)
+      .map((r) => ({
+        field: String(r.field),
+        after: r.after_value as string | null,
+        from: num(r.baseline_position),
+        // No place saved means either "checked, not in the top 10" or "no data"; the measuring note tells them apart.
+        to: num(r.result_position) ?? (/^(Dropped out|Not in the top 10|Fell, but measured)/.test(String(r.note ?? "")) ? "gone" : null),
+        across: Boolean(r.across_update),
+      }))
+  );
+}
+
 /**
  * Picks the page and has the writer plan the change. Nothing is written to the
  * store. A target whose page can't give searchers what they want is set aside
@@ -543,6 +597,8 @@ async function planNextChange(
     const { briefs, summaries, used } = await gatherBriefs(hub, apps, cand, notes);
     // What this site's own past changes did, measured: the writer and its reviewer learn from it.
     briefs.unshift(...(await (results ??= measuredResults(ctx.accountId).then(async (r) => [...r, ...(await lessons(ctx.accountId).catch(() => []))]).catch(() => []))));
+    const stuck = cand.inferred ? null : await stuckNote(ctx.accountId, cand.op.page, notes);
+    if (stuck) briefs.unshift(stuck);
     const improvement = await writeImprovement(
       ctx.ai,
       page,
@@ -554,8 +610,11 @@ async function planNextChange(
         previousPosition: cand.previousPosition,
       },
       briefs,
-      ctx.allowContent
+      ctx.allowContent,
+      false,
+      Boolean(stuck)
     );
+    if (stuck) summaries.push("Earlier edits here didn't lift the page, so this one tries something different");
     if (improvement.reviewNote) notes.push(`${new URL(cand.op.page).pathname}: ${improvement.reviewNote}`);
     if (improvement.intentMatch) {
       const control = pickControl(cand, all, (c) => rested(c) || controls.has(c.op.page));

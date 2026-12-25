@@ -43,6 +43,8 @@ export interface Target {
 }
 
 export interface TargetResult {
+  /** New articles this site allows a week; 0 when it only improves its existing pages. */
+  articlesPerWeek?: number;
   target: Target;
   /** Long tail searches on the same topic with room on page one, best first. */
   easier: { keyword: string; monthlySearches: number; why: string }[];
@@ -72,7 +74,7 @@ async function saveTargets(accountId: string, targets: Target[]): Promise<void> 
 }
 
 /** The page whose title, heading and address share the most meaningful words with the search. */
-async function bestPage(accountId: string, keyword: string): Promise<string | null> {
+export async function bestPage(accountId: string, keyword: string): Promise<string | null> {
   const want = topicWords(keyword);
   if (!want.size) return null;
   let best: { url: string; score: number } | null = null;

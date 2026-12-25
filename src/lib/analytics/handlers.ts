@@ -918,7 +918,8 @@ export const rankForThis = (req: Request) =>
     const [conn, profile, platform] = await Promise.all([getConnection(account.id), readProfile(account.id), readPlatformSettings()]);
     const ourDomain = conn?.gscSiteUrl ? domainOf(conn.gscSiteUrl) : (profile.siteDomain ?? "");
     try {
-      return json(await addTarget(account.id, keyword, { serperKey: platform.serperKey ?? null, ourDomain, monthlySearches: body.monthlySearches }));
+      const found = await addTarget(account.id, keyword, { serperKey: platform.serperKey ?? null, ourDomain, monthlySearches: body.monthlySearches });
+      return json({ ...found, articlesPerWeek: (await readAccountAutopilot(account.id)).articlesPerWeek });
     } catch (err) {
       return json({ error: message(err) }, 502);
     }
@@ -1150,7 +1151,7 @@ export const strategyReport = (req: Request) =>
       report = cleanPlan(made);
     }
     // Shown with what the agents have done since it was written, not the note from the day it was planned.
-    if (report) report = liveStatus(report, await readTargets(account.id).catch(() => []));
+    if (report) report = liveStatus(report, await readTargets(account.id).catch(() => []), (await readAccountAutopilot(account.id)).articlesPerWeek);
     return json({ report });
   });
 

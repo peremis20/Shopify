@@ -238,7 +238,7 @@ export function Autopilot({ connected, admin, simple = false, autoPreview = fals
                 ))}
               </select>
             </label>
-            <label className="flex items-center gap-2" title="New articles for searches you picked with Rank for this that no page covers yet, taking your topics in turn. 1 a week keeps AI costs low. For health sites, 3 a week is the most that is safe.">
+            <label className="flex items-center gap-2" title="New articles for searches you picked with Rank for this that no page covers yet, taking your topics in turn. None: the autopilot only improves the pages you have. For health sites, 3 a week is the most that is safe.">
               <span className="text-dash-muted">New articles per week</span>
               <select
                 id="ap-articles"
@@ -246,8 +246,8 @@ export function Autopilot({ connected, admin, simple = false, autoPreview = fals
                 onChange={(e) => save({ articlesPerWeek: Number(e.target.value) })}
                 className="rounded-lg border border-dash-line bg-white px-2 py-1.5"
               >
-                {[1, 2, 3, 4, 5, 6, 7].map((n) => (
-                  <option key={n} value={n}>{n}</option>
+                {[0, 1, 2, 3, 4, 5, 6, 7].map((n) => (
+                  <option key={n} value={n}>{n || "None, improve my pages"}</option>
                 ))}
               </select>
             </label>

@@ -981,7 +981,9 @@ export async function writeImprovement(
   briefs: string[],
   allowContent: boolean,
   /** Index rescue: Google crawled the page and left it out, so a substantial new section is the point of the change. */
-  rescue = false
+  rescue = false,
+  /** Earlier edits didn't lift the page: another title won't either, so it needs a real new section. */
+  stuck = false
 ): Promise<PageImprovement> {
   const editableBody = page.type === "article" || page.type === "page";
   // A search the daily rank check no longer finds is passed on with a stand in position and no impressions; neither is real.
@@ -1014,6 +1016,8 @@ ${page.imagesMissingAlt.length ? `Images with no alt text (write one for each): 
 ${
   allowContent && editableBody && rescue
     ? `Google crawled this page and chose not to put it in its index, usually because it reads as thin or too close to other pages. Write contentSectionHtml: a substantial new section (about 300 to 600 words, with its own heading and short paragraphs) that adds genuinely useful, distinct information for people searching "${target.query}" that the page does not cover yet. Use only well established facts consistent with the page; no numbers, doses or claims the page doesn't already make. Make the first sentence under its heading a direct, plain answer. Do not repeat what is already there.`
+    : allowContent && editableBody && stuck
+    ? `Earlier edits didn't lift this page, so a new title alone won't. Write contentSectionHtml: a useful new section (about 200 to 500 words, with its own heading and short paragraphs) that answers what people searching "${target.query}" want and the page doesn't cover yet. Use only facts consistent with the page; no numbers, doses or claims the page doesn't already make. Make the first sentence under its heading a direct, plain answer. Do not repeat what is already there. If the page truly covers everything, return an empty string.`
     : allowContent && editableBody
     ? `If the page text does not already answer what people searching "${target.query}" want to know, write contentSectionHtml: a new section that fills that gap using only facts consistent with the page. Do not repeat what is already there. Make the first sentence under its heading a direct, plain answer that Google could quote on its own. Otherwise return an empty string.`
     : "Return an empty string for contentSectionHtml."

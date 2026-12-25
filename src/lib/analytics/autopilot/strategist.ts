@@ -13,9 +13,9 @@ import { readAuthorityHistory } from "./authority";
 import { readProspects } from "./backlinks";
 import { inspect } from "./inspector";
 import { isJunkKeyword } from "./keyword-guard";
-import { aiProvider, readPlatformSettings, type AiProvider } from "./settings";
+import { aiProvider, readAccountAutopilot, readPlatformSettings, type AiProvider } from "./settings";
 import { faithAllowed, readSiteKeywords } from "./site-keywords";
-import { addTarget, readTargets, saveTarget } from "./targets";
+import { bestPage, addTarget, readTargets, saveTarget } from "./targets";
 import { rankWatch } from "./tracking";
 import { boardFacts, postNote, readBoard } from "./team";
 import { crmFacts } from "../crm";
@@ -93,6 +93,8 @@ export async function readStrategy(accountId: string): Promise<StrategyReport | 
 export function liveStatus(
   report: StrategyReport,
   targets: { keyword: string; page: string | null; role?: string; pillar?: boolean; winnable?: boolean | null; article?: { url: string | null; live: boolean } }[],
+  /** New articles this site allows a week; 0 means only its existing pages are worked on. */
+  articlesPerWeek = 1,
 ): StrategyReport {
   const path = (u: string) => {
     try {
@@ -112,15 +114,23 @@ export function liveStatus(
       if (t.article?.live && t.article.url) return { ...live, done: `Done: the autopilot published it at ${path(t.article.url)}.` };
       // A draft waiting for approval, or one taken down: the saved note already says what happened.
       if (t.article) return m;
+      if (articlesPerWeek <= 0 && !t.page) return { ...m, done: "No page covers this search yet, and new articles are off, so nothing is written for it." };
       // Broad searches only back up the specific ones; the agents don't aim a page or an article at them directly.
       if (t.role === "support" && !t.pillar) return m;
       if (t.page && path(t.page) !== "/") return { ...live, done: `In progress: your page ${path(t.page)} already covers this search, so the autopilot improves that page instead of writing a new one.` };
       if (t.page) return { ...live, done: "In progress: the autopilot is improving your home page for this search." };
       if (t.winnable === false && !t.pillar) return m;
-      return { ...live, done: "Queued: the autopilot writes this article (one new article a week per site)." };
+      return { ...live, done: `Queued: the autopilot writes this article (up to ${articlesPerWeek} a week on this site).` };
     }),
   };
 }
+
+const EXISTING_ONLY =
+  "The owner allows no new articles or pages: only pages the site already has may be worked on. Suggest target (for a search an existing page is about), fix, rescue, outreach or hold moves, never a cluster, an asset or a new article.";
+
+/** Whether a move could only be carried out by writing something new. */
+export const needsNewPage = (kind: string, keyword: string | null, covered: Set<string>): boolean =>
+  kind === "cluster" || kind === "asset" || (kind === "target" && !(keyword && covered.has(keyword)));
 
 export const strategyDue = (r: StrategyReport | null) => !r || Date.now() - Date.parse(r.at) > WEEK;
 
@@ -280,7 +290,11 @@ export async function runStrategist(accountId: string, conn: Connection | null, 
   const platform = await readPlatformSettings();
   const ai: AiProvider | null = aiProvider(platform);
   if (!ai) return null;
-  const { facts, known, visitors, revenue } = await gatherFacts(accountId, conn, ourDomain);
+  const gathered = await gatherFacts(accountId, conn, ourDomain);
+  const { known, visitors, revenue } = gathered;
+  // Improve what is there: no plan may lead to a new article.
+  const noArticles = (await readAccountAutopilot(accountId)).articlesPerWeek <= 0;
+  const facts = noArticles ? `${gathered.facts}\n${EXISTING_ONLY}` : gathered.facts;
   const faith = await faithAllowed(accountId);
   /** One try at the plan: written, challenged by the second AI, then checked against the data. */
   const attempt = async (feedback: string) => {
@@ -296,6 +310,17 @@ export async function runStrategist(accountId: string, conn: Connection | null, 
       console.error(`strategist review failed: ${(e as Error).message}`);
       return { keep: moves.map(() => true), notes: moves.map(() => "Not challenged: the reviewing AI was unavailable, so nothing was acted on.") };
     });
+    // Searches an existing page can be improved for: a target's own page, or the page a new target would be matched to.
+    const covered = new Set<string>();
+    if (noArticles) {
+      const now = await readTargets(accountId);
+      for (const m of moves) {
+        const k = m.keyword?.trim().toLowerCase();
+        if (!k || m.kind !== "target") continue;
+        const t = now.find((x) => x.keyword === k);
+        if (t ? t.page : await bestPage(accountId, k)) covered.add(k);
+      }
+    }
     const screened = moves.map((m, i) => {
       const k = m.keyword?.trim().toLowerCase() ?? null;
       let kept = verdict.keep[i];
@@ -314,6 +339,10 @@ export async function runStrategist(accountId: string, conn: Connection | null, 
       if (kept && k && (m.kind === "target" || m.kind === "cluster") && (!known.has(k) || isJunkKeyword(k, { faith }))) {
         kept = false;
         challenge = `Dropped: "${k}" isn't in the site's data or isn't on topic.`;
+      }
+      if (kept && noArticles && needsNewPage(m.kind, k, covered)) {
+        kept = false;
+        challenge = "Dropped: it needs a new article, and this site only improves the pages it has.";
       }
       return { m, k, kept, challenge };
     });
